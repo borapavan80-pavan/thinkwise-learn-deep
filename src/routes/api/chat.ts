@@ -48,14 +48,12 @@ export const Route = createFileRoute("/api/chat")({
         const messages = parsed.data.messages as UIMessage[];
         const latest = messages.at(-1);
         if (latest?.role === "user") {
-          const { error } = await db
-            .from("messages")
-            .insert({
-              topic_id: topic.id,
-              user_id: userId,
-              role: "user",
-              content: latest as unknown as Json,
-            });
+          const { error } = await db.from("messages").insert({
+            topic_id: topic.id,
+            user_id: userId,
+            role: "user",
+            content: latest as unknown as Json,
+          });
           if (error) return new Response("Could not save your message", { status: 500 });
           if (topic.title === "New topic") {
             const text = latest.parts
@@ -78,14 +76,12 @@ export const Route = createFileRoute("/api/chat")({
         const response = result.toUIMessageStreamResponse({
           originalMessages: messages,
           onFinish: async ({ responseMessage }) => {
-            const { error } = await db
-              .from("messages")
-              .insert({
-                topic_id: topic.id,
-                user_id: userId,
-                role: "assistant",
-                content: responseMessage as unknown as Json,
-              });
+            const { error } = await db.from("messages").insert({
+              topic_id: topic.id,
+              user_id: userId,
+              role: "assistant",
+              content: responseMessage as unknown as Json,
+            });
             if (error) console.error("Failed to persist assistant message", error.message);
           },
         });

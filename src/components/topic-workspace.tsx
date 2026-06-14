@@ -61,12 +61,14 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setError("");
+    setInitialMessages([]);
     Promise.all([listFn(), getFn({ data: { topicId } })])
       .then(([topicList, detail]) => {
         if (!active) return;
         setTopics(topicList);
         setTopic(detail.topic);
-        setInitialMessages(detail.messages as unknown as UIMessage[]);
+        setInitialMessages(detail.messages);
         setLoading(false);
       })
       .catch((cause) => {
@@ -240,8 +242,8 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
           </DropdownMenu>
         </header>
         {loading ? (
-          <div className="grid flex-1 place-items-center">
-            <Shimmer>Preparing your thinking space…</Shimmer>
+          <div className="grid flex-1 place-items-center" role="status" aria-live="polite">
+            <Shimmer>Loading conversation history…</Shimmer>
           </div>
         ) : error ? (
           <div className="grid flex-1 place-items-center p-6 text-center">

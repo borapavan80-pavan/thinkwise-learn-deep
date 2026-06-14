@@ -100,9 +100,7 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
     if (!title?.trim() || title.trim() === currentTitle) return;
     const cleanTitle = title.trim();
     await renameFn({ data: { topicId: id, title: cleanTitle } });
-    setTopics(
-      topics.map((item) => (item.id === id ? { ...item, title: cleanTitle } : item)),
-    );
+    setTopics(topics.map((item) => (item.id === id ? { ...item, title: cleanTitle } : item)));
     if (id === topicId) setTopic({ id, title: cleanTitle });
   }
   async function signOut() {
@@ -137,48 +135,50 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
           <p className="px-3 py-6 text-center text-xs leading-5 text-muted-foreground">
             Start a new topic to begin learning.
           </p>
-        ) : topics.map((item) => (
-          <div
-            key={item.id}
-            className={`group grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-md transition-colors ${item.id === topicId ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"}`}
-          >
-            <Button
-              variant="ghost"
-              className="h-auto min-w-0 flex-1 justify-start px-3 py-2.5 font-normal"
-              onClick={() => {
-                setMobileOpen(false);
-                navigate({ to: "/learn/$threadId", params: { threadId: item.id } });
-              }}
+        ) : (
+          topics.map((item) => (
+            <div
+              key={item.id}
+              className={`group grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-md transition-colors ${item.id === topicId ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"}`}
             >
-              <BookOpen className="shrink-0" />
-              <span className="truncate">{item.title}</span>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="mr-1 opacity-70 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
-                  aria-label={`Manage ${item.title}`}
-                >
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => editTopic(item.id, item.title)}>
-                  <Pencil /> Rename topic
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onSelect={() => removeTopic(item.id)}
-                >
-                  <Trash2 /> Delete topic
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ))}
+              <Button
+                variant="ghost"
+                className="h-auto min-w-0 flex-1 justify-start px-3 py-2.5 font-normal"
+                onClick={() => {
+                  setMobileOpen(false);
+                  navigate({ to: "/learn/$threadId", params: { threadId: item.id } });
+                }}
+              >
+                <BookOpen className="shrink-0" />
+                <span className="truncate">{item.title}</span>
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="mr-1 opacity-70 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+                    aria-label={`Manage ${item.title}`}
+                  >
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => editTopic(item.id, item.title)}>
+                    <Pencil /> Rename topic
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onSelect={() => removeTopic(item.id)}
+                  >
+                    <Trash2 /> Delete topic
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          ))
+        )}
       </nav>
       <div className="border-t border-sidebar-border p-3">
         <Button

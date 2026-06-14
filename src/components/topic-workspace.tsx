@@ -68,7 +68,7 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
         if (!active) return;
         setTopics(topicList);
         setTopic(detail.topic);
-        setInitialMessages(detail.messages);
+        setInitialMessages(detail.messages as unknown as UIMessage[]);
         setLoading(false);
       })
       .catch((cause) => {

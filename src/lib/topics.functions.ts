@@ -1,7 +1,6 @@
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
-import type { UIMessage } from "ai";
 import { z } from "zod";
 
 const storedMessageSchema = z.object({
@@ -10,10 +9,10 @@ const storedMessageSchema = z.object({
   parts: z.array(z.object({ type: z.string() }).passthrough()),
 });
 
-function parseStoredMessages(rows: { content: Json }[]): UIMessage[] {
+function parseStoredMessages(rows: { content: Json }[]): Json[] {
   return rows.flatMap(({ content }) => {
     const parsed = storedMessageSchema.safeParse(content);
-    return parsed.success ? [parsed.data as UIMessage] : [];
+    return parsed.success ? [content] : [];
   });
 }
 

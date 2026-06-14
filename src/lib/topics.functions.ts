@@ -3,6 +3,19 @@ import type { Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+const storedMessageSchema = z.object({
+  id: z.string(),
+  role: z.enum(["system", "user", "assistant"]),
+  parts: z.array(z.object({ type: z.string() }).passthrough()),
+});
+
+function parseStoredMessages(rows: { content: Json }[]): Json[] {
+  return rows.flatMap(({ content }) => {
+    const parsed = storedMessageSchema.safeParse(content);
+    return parsed.success ? [content] : [];
+  });
+}
+
 export const listTopics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -28,9 +41,10 @@ export const getTopic = createServerFn({ method: "POST" })
       .from("messages")
       .select("content")
       .eq("topic_id", data.topicId)
-      .order("created_at");
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
     if (error) throw new Error("Could not load this conversation.");
-    return { topic, messages: rows.map((row) => row.content) };
+    return { topic, messages: parseStoredMessages(rows) };
   });
 
 export const createTopic = createServerFn({ method: "POST" })

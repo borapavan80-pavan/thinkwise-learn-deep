@@ -13,6 +13,13 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { ThinkWiseMark } from "@/components/thinkwise-mark";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -27,7 +34,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { BookOpen, LogOut, Menu, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { BookOpen, LogOut, Menu, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Topic = { id: string; title: string; updated_at: string };
@@ -79,12 +86,24 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
     navigate({ to: "/learn/$threadId", params: { threadId: created.id } });
   }
   async function removeTopic(id: string) {
+    const item = topics.find((candidate) => candidate.id === id);
+    if (!window.confirm(`Delete “${item?.title ?? "this topic"}” and its conversation?`)) return;
     await deleteFn({ data: { topicId: id } });
     const remaining = topics.filter((item) => item.id !== id);
     if (id === topicId) {
       if (remaining[0]) navigate({ to: "/learn/$threadId", params: { threadId: remaining[0].id } });
       else await newTopic();
     } else setTopics(remaining);
+  }
+  async function editTopic(id: string, currentTitle: string) {
+    const title = window.prompt("Rename this topic", currentTitle);
+    if (!title?.trim() || title.trim() === currentTitle) return;
+    const cleanTitle = title.trim();
+    await renameFn({ data: { topicId: id, title: cleanTitle } });
+    setTopics(
+      topics.map((item) => (item.id === id ? { ...item, title: cleanTitle } : item)),
+    );
+    if (id === topicId) setTopic({ id, title: cleanTitle });
   }
   async function signOut() {
     await queryClient.cancelQueries();
@@ -109,14 +128,19 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
           <Plus /> New topic
         </Button>
       </div>
-      <div className="px-5 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        Your topics
+      <div className="flex items-center justify-between px-5 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        <span>Recent topics</span>
+        <span>{topics.length}</span>
       </div>
       <nav className="flex-1 overflow-y-auto px-3 pb-4">
-        {topics.map((item) => (
+        {topics.length === 0 ? (
+          <p className="px-3 py-6 text-center text-xs leading-5 text-muted-foreground">
+            Start a new topic to begin learning.
+          </p>
+        ) : topics.map((item) => (
           <div
             key={item.id}
-            className={`group flex items-center rounded-md transition-colors ${item.id === topicId ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"}`}
+            className={`group grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-md transition-colors ${item.id === topicId ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"}`}
           >
             <Button
               variant="ghost"
@@ -129,15 +153,30 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
               <BookOpen className="shrink-0" />
               <span className="truncate">{item.title}</span>
             </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="mr-1 opacity-0 group-hover:opacity-100"
-              onClick={() => removeTopic(item.id)}
-              aria-label={`Delete ${item.title}`}
-            >
-              <Trash2 />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="mr-1 opacity-70 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+                  aria-label={`Manage ${item.title}`}
+                >
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => editTopic(item.id, item.title)}>
+                  <Pencil /> Rename topic
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onSelect={() => removeTopic(item.id)}
+                >
+                  <Trash2 /> Delete topic
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         ))}
       </nav>
@@ -180,25 +219,25 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
             <p className="truncate text-sm font-semibold">{topic.title}</p>
             <p className="text-xs text-muted-foreground">Think it through, one step at a time</p>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="More topic options"
-            onClick={async () => {
-              const title = window.prompt("Rename this topic", topic.title);
-              if (title?.trim()) {
-                await renameFn({ data: { topicId, title } });
-                setTopic({ ...topic, title: title.trim() });
-                setTopics(
-                  topics.map((item) =>
-                    item.id === topicId ? { ...item, title: title.trim() } : item,
-                  ),
-                );
-              }
-            }}
-          >
-            <MoreHorizontal />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Manage current topic">
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => editTopic(topicId, topic.title)}>
+                <Pencil /> Rename topic
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onSelect={() => removeTopic(topicId)}
+              >
+                <Trash2 /> Delete topic
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </header>
         {loading ? (
           <div className="grid flex-1 place-items-center">

@@ -1,0 +1,8 @@
+# ThinkWise AI
+
+> An AI study coach for learning by thinking, not memorizing.
+
+ThinkWise helps learners understand concepts through clear explanations, vivid analogies, progressive depth, and reflective questions. Private learning conversations require an account.
+
+## Pages
+- [Sign in](/auth): Access a private ThinkWise learning space.

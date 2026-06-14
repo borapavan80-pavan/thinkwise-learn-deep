@@ -79,7 +79,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "ThinkWise AI — Learn by Thinking" },
-      { name: "description", content: "An AI study coach that builds real understanding through explanations, analogies, and thoughtful questions." },
+      {
+        name: "description",
+        content:
+          "An AI study coach that builds real understanding through explanations, analogies, and thoughtful questions.",
+      },
       { name: "author", content: "ThinkWise AI" },
       { property: "og:title", content: "ThinkWise AI — Learn by Thinking" },
       { property: "og:description", content: "Learn by thinking, not memorizing." },

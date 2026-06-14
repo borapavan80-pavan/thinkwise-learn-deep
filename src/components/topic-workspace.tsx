@@ -1,12 +1,27 @@
-import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
+import {
+  Conversation,
+  ConversationContent,
+  ConversationScrollButton,
+} from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
-import { PromptInput, PromptInputFooter, PromptInputSubmit, PromptInputTextarea } from "@/components/ai-elements/prompt-input";
+import {
+  PromptInput,
+  PromptInputFooter,
+  PromptInputSubmit,
+  PromptInputTextarea,
+} from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { ThinkWiseMark } from "@/components/thinkwise-mark";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
-import { createTopic, deleteTopic, getTopic, listTopics, renameTopic } from "@/lib/topics.functions";
+import {
+  createTopic,
+  deleteTopic,
+  getTopic,
+  listTopics,
+  renameTopic,
+} from "@/lib/topics.functions";
 import { useChat } from "@ai-sdk/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,28 +31,351 @@ import { BookOpen, LogOut, Menu, MoreHorizontal, Plus, Trash2 } from "lucide-rea
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Topic = { id: string; title: string; updated_at: string };
-const starters = ["Why do seasons happen?", "Explain compound interest intuitively", "How does recursion work?"];
+const starters = [
+  "Why do seasons happen?",
+  "Explain compound interest intuitively",
+  "How does recursion work?",
+];
 
 export function TopicWorkspace({ topicId }: { topicId: string }) {
-  const navigate = useNavigate(); const queryClient = useQueryClient();
-  const listFn = useServerFn(listTopics); const getFn = useServerFn(getTopic); const createFn = useServerFn(createTopic); const deleteFn = useServerFn(deleteTopic); const renameFn = useServerFn(renameTopic);
-  const [topics, setTopics] = useState<Topic[]>([]); const [topic, setTopic] = useState({ id: topicId, title: "New topic" }); const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [mobileOpen, setMobileOpen] = useState(false);
-  useEffect(() => { let active = true; setLoading(true); Promise.all([listFn(), getFn({ data: { topicId } })]).then(([topicList, detail]) => { if (!active) return; setTopics(topicList); setTopic(detail.topic); setInitialMessages(detail.messages as unknown as UIMessage[]); setLoading(false); }).catch((cause) => { if (active) { setError(cause instanceof Error ? cause.message : "Could not load your study space."); setLoading(false); } }); return () => { active = false; }; }, [topicId, listFn, getFn]);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const listFn = useServerFn(listTopics);
+  const getFn = useServerFn(getTopic);
+  const createFn = useServerFn(createTopic);
+  const deleteFn = useServerFn(deleteTopic);
+  const renameFn = useServerFn(renameTopic);
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [topic, setTopic] = useState({ id: topicId, title: "New topic" });
+  const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([listFn(), getFn({ data: { topicId } })])
+      .then(([topicList, detail]) => {
+        if (!active) return;
+        setTopics(topicList);
+        setTopic(detail.topic);
+        setInitialMessages(detail.messages as unknown as UIMessage[]);
+        setLoading(false);
+      })
+      .catch((cause) => {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : "Could not load your study space.");
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [topicId, listFn, getFn]);
 
-  async function newTopic() { const created = await createFn({ data: { title: "New topic" } }); setMobileOpen(false); navigate({ to: "/learn/$threadId", params: { threadId: created.id } }); }
-  async function removeTopic(id: string) { await deleteFn({ data: { topicId: id } }); const remaining = topics.filter((item) => item.id !== id); if (id === topicId) { if (remaining[0]) navigate({ to: "/learn/$threadId", params: { threadId: remaining[0].id } }); else await newTopic(); } else setTopics(remaining); }
-  async function signOut() { await queryClient.cancelQueries(); queryClient.clear(); await supabase.auth.signOut(); navigate({ to: "/auth", replace: true }); }
+  async function newTopic() {
+    const created = await createFn({ data: { title: "New topic" } });
+    setMobileOpen(false);
+    navigate({ to: "/learn/$threadId", params: { threadId: created.id } });
+  }
+  async function removeTopic(id: string) {
+    await deleteFn({ data: { topicId: id } });
+    const remaining = topics.filter((item) => item.id !== id);
+    if (id === topicId) {
+      if (remaining[0]) navigate({ to: "/learn/$threadId", params: { threadId: remaining[0].id } });
+      else await newTopic();
+    } else setTopics(remaining);
+  }
+  async function signOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  }
 
-  const sidebar = <div className="flex h-full flex-col bg-sidebar"><div className="flex items-center gap-3 border-b border-sidebar-border px-5 py-5"><ThinkWiseMark /><div><p className="font-semibold leading-none">ThinkWise</p><p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Cognitive Lab</p></div></div><div className="p-4"><Button className="h-10 w-full justify-start shadow-none" onClick={newTopic}><Plus /> New topic</Button></div><div className="px-5 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Your topics</div><nav className="flex-1 overflow-y-auto px-3 pb-4">{topics.map((item) => <div key={item.id} className={`group flex items-center rounded-md transition-colors ${item.id === topicId ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"}`}><Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start px-3 py-2.5 font-normal" onClick={() => { setMobileOpen(false); navigate({ to: "/learn/$threadId", params: { threadId: item.id } }); }}><BookOpen className="shrink-0" /><span className="truncate">{item.title}</span></Button><Button variant="ghost" size="icon-sm" className="mr-1 opacity-0 group-hover:opacity-100" onClick={() => removeTopic(item.id)} aria-label={`Delete ${item.title}`}><Trash2 /></Button></div>)}</nav><div className="border-t border-sidebar-border p-3"><Button variant="ghost" className="w-full justify-start text-muted-foreground" onClick={signOut}><LogOut /> Sign out</Button></div></div>;
+  const sidebar = (
+    <div className="flex h-full flex-col bg-sidebar">
+      <div className="flex items-center gap-3 border-b border-sidebar-border px-5 py-5">
+        <ThinkWiseMark />
+        <div>
+          <p className="font-semibold leading-none">ThinkWise</p>
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Cognitive Lab
+          </p>
+        </div>
+      </div>
+      <div className="p-4">
+        <Button className="h-10 w-full justify-start shadow-none" onClick={newTopic}>
+          <Plus /> New topic
+        </Button>
+      </div>
+      <div className="px-5 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        Your topics
+      </div>
+      <nav className="flex-1 overflow-y-auto px-3 pb-4">
+        {topics.map((item) => (
+          <div
+            key={item.id}
+            className={`group flex items-center rounded-md transition-colors ${item.id === topicId ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"}`}
+          >
+            <Button
+              variant="ghost"
+              className="h-auto min-w-0 flex-1 justify-start px-3 py-2.5 font-normal"
+              onClick={() => {
+                setMobileOpen(false);
+                navigate({ to: "/learn/$threadId", params: { threadId: item.id } });
+              }}
+            >
+              <BookOpen className="shrink-0" />
+              <span className="truncate">{item.title}</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="mr-1 opacity-0 group-hover:opacity-100"
+              onClick={() => removeTopic(item.id)}
+              aria-label={`Delete ${item.title}`}
+            >
+              <Trash2 />
+            </Button>
+          </div>
+        ))}
+      </nav>
+      <div className="border-t border-sidebar-border p-3">
+        <Button
+          variant="ghost"
+          className="w-full justify-start text-muted-foreground"
+          onClick={signOut}
+        >
+          <LogOut /> Sign out
+        </Button>
+      </div>
+    </div>
+  );
 
-  return <main className="flex h-dvh overflow-hidden bg-background"><aside className="hidden w-72 shrink-0 border-r border-sidebar-border md:block">{sidebar}</aside><Sheet open={mobileOpen} onOpenChange={setMobileOpen}><SheetTrigger asChild><Button variant="ghost" size="icon" className="fixed left-3 top-3 z-40 md:hidden" aria-label="Open topics"><Menu /></Button></SheetTrigger><SheetContent side="left" className="w-72 p-0"><SheetTitle className="sr-only">Topics</SheetTitle>{sidebar}</SheetContent></Sheet><section className="flex min-w-0 flex-1 flex-col"><header className="flex h-16 shrink-0 items-center justify-between border-b px-5 pl-16 md:px-8"><div className="min-w-0"><p className="truncate text-sm font-semibold">{topic.title}</p><p className="text-xs text-muted-foreground">Think it through, one step at a time</p></div><Button variant="ghost" size="icon" aria-label="More topic options" onClick={async () => { const title = window.prompt("Rename this topic", topic.title); if (title?.trim()) { await renameFn({ data: { topicId, title } }); setTopic({ ...topic, title: title.trim() }); setTopics(topics.map((item) => item.id === topicId ? { ...item, title: title.trim() } : item)); } }}><MoreHorizontal /></Button></header>{loading ? <div className="grid flex-1 place-items-center"><Shimmer>Preparing your thinking space…</Shimmer></div> : error ? <div className="grid flex-1 place-items-center p-6 text-center"><div><p className="font-serif text-2xl">This topic couldn’t open.</p><p className="mt-2 text-sm text-muted-foreground">{error}</p></div></div> : <Chat key={topicId} topicId={topicId} initialMessages={initialMessages} onComplete={async () => { const updated = await listFn(); setTopics(updated); const current = updated.find((item) => item.id === topicId); if (current) setTopic({ id: current.id, title: current.title }); }} />}</section></main>;
+  return (
+    <main className="flex h-dvh overflow-hidden bg-background">
+      <aside className="hidden w-72 shrink-0 border-r border-sidebar-border md:block">
+        {sidebar}
+      </aside>
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="fixed left-3 top-3 z-40 md:hidden"
+            aria-label="Open topics"
+          >
+            <Menu />
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="left" className="w-72 p-0">
+          <SheetTitle className="sr-only">Topics</SheetTitle>
+          {sidebar}
+        </SheetContent>
+      </Sheet>
+      <section className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-16 shrink-0 items-center justify-between border-b px-5 pl-16 md:px-8">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{topic.title}</p>
+            <p className="text-xs text-muted-foreground">Think it through, one step at a time</p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="More topic options"
+            onClick={async () => {
+              const title = window.prompt("Rename this topic", topic.title);
+              if (title?.trim()) {
+                await renameFn({ data: { topicId, title } });
+                setTopic({ ...topic, title: title.trim() });
+                setTopics(
+                  topics.map((item) =>
+                    item.id === topicId ? { ...item, title: title.trim() } : item,
+                  ),
+                );
+              }
+            }}
+          >
+            <MoreHorizontal />
+          </Button>
+        </header>
+        {loading ? (
+          <div className="grid flex-1 place-items-center">
+            <Shimmer>Preparing your thinking space…</Shimmer>
+          </div>
+        ) : error ? (
+          <div className="grid flex-1 place-items-center p-6 text-center">
+            <div>
+              <p className="font-serif text-2xl">This topic couldn’t open.</p>
+              <p className="mt-2 text-sm text-muted-foreground">{error}</p>
+            </div>
+          </div>
+        ) : (
+          <Chat
+            key={topicId}
+            topicId={topicId}
+            initialMessages={initialMessages}
+            onComplete={async () => {
+              const updated = await listFn();
+              setTopics(updated);
+              const current = updated.find((item) => item.id === topicId);
+              if (current) setTopic({ id: current.id, title: current.title });
+            }}
+          />
+        )}
+      </section>
+    </main>
+  );
 }
 
-function Chat({ topicId, initialMessages, onComplete }: { topicId: string; initialMessages: UIMessage[]; onComplete: () => void }) {
-  const [input, setInput] = useState(""); const [error, setError] = useState(""); const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const transport = useMemo(() => new DefaultChatTransport({ api: "/api/chat", body: { id: topicId }, fetch: async (input, init) => { const { data } = await supabase.auth.getSession(); const headers = new Headers(init?.headers); if (data.session) headers.set("Authorization", `Bearer ${data.session.access_token}`); return fetch(input, { ...init, headers }); } }), [topicId]);
-  const { messages, sendMessage, status, stop } = useChat({ id: topicId, messages: initialMessages, transport, onError: (cause) => { const text = cause.message.includes("402") ? "AI credits are exhausted. Add credits in workspace billing to continue." : cause.message.includes("429") ? "ThinkWise is receiving many requests. Please try again shortly." : "The explanation was interrupted. Your question is still here—please try again."; setError(text); }, onFinish: () => { onComplete(); requestAnimationFrame(() => textareaRef.current?.focus()); } });
-  useEffect(() => { textareaRef.current?.focus(); }, []);
-  async function submitText(text: string) { const clean = text.trim(); if (!clean || status === "submitted" || status === "streaming") return; setError(""); setInput(""); await sendMessage({ text: clean }); requestAnimationFrame(() => textareaRef.current?.focus()); }
-  return <><Conversation className="mx-auto w-full max-w-4xl"><ConversationContent className="mx-auto w-full max-w-3xl gap-7 px-5 pb-36 pt-10 md:px-8">{messages.length === 0 ? <div className="flex min-h-[55vh] flex-col justify-center"><div className="mb-7 flex items-center gap-3"><div className="h-px w-8 bg-primary" /><span className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Begin with curiosity</span></div><h1 className="max-w-2xl font-serif text-4xl leading-tight tracking-tight md:text-6xl">What would you like to <em className="font-normal text-primary">truly understand?</em></h1><p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">Tell me the idea—and what you already think it means. We’ll build understanding from there.</p><div className="mt-8 grid gap-2 sm:grid-cols-3">{starters.map((starter) => <Button key={starter} variant="outline" className="h-auto justify-start whitespace-normal px-4 py-3 text-left font-normal" onClick={() => submitText(starter)}>{starter}</Button>)}</div></div> : messages.map((message) => <Message key={message.id} from={message.role}><MessageContent className={message.role === "assistant" ? "w-full text-[15px] leading-7" : "bg-primary text-primary-foreground"}>{message.parts.map((part, index) => part.type === "text" ? <MessageResponse key={index}>{part.text}</MessageResponse> : null)}</MessageContent></Message>)}{status === "submitted" && <Message from="assistant"><MessageContent><Shimmer>Thinking through this with you…</Shimmer></MessageContent></Message>}</ConversationContent><ConversationScrollButton /></Conversation><div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background to-transparent px-4 pb-5 pt-12 md:left-72"><div className="pointer-events-auto mx-auto max-w-3xl">{error && <p className="mb-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}<PromptInput onSubmit={({ text }) => submitText(text)} className="rounded-xl bg-background shadow-[0_12px_40px_-18px_var(--shadow-color)] [--shadow-color:var(--primary)]"><PromptInputTextarea ref={textareaRef} value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask about a concept, or tell me what you think so far…" className="min-h-20 px-4" /><PromptInputFooter className="justify-between"><span className="px-1 text-[11px] text-muted-foreground">Enter to send · Shift + Enter for a new line</span><PromptInputSubmit status={status} onStop={stop} disabled={!input.trim() && status !== "streaming"} /></PromptInputFooter></PromptInput></div></div></>;
+function Chat({
+  topicId,
+  initialMessages,
+  onComplete,
+}: {
+  topicId: string;
+  initialMessages: UIMessage[];
+  onComplete: () => void;
+}) {
+  const [input, setInput] = useState("");
+  const [error, setError] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        body: { id: topicId },
+        fetch: async (input, init) => {
+          const { data } = await supabase.auth.getSession();
+          const headers = new Headers(init?.headers);
+          if (data.session) headers.set("Authorization", `Bearer ${data.session.access_token}`);
+          return fetch(input, { ...init, headers });
+        },
+      }),
+    [topicId],
+  );
+  const { messages, sendMessage, status, stop } = useChat({
+    id: topicId,
+    messages: initialMessages,
+    transport,
+    onError: (cause) => {
+      const text = cause.message.includes("402")
+        ? "AI credits are exhausted. Add credits in workspace billing to continue."
+        : cause.message.includes("429")
+          ? "ThinkWise is receiving many requests. Please try again shortly."
+          : "The explanation was interrupted. Your question is still here—please try again.";
+      setError(text);
+    },
+    onFinish: () => {
+      onComplete();
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    },
+  });
+  useEffect(() => {
+    textareaRef.current?.focus();
+  }, []);
+  async function submitText(text: string) {
+    const clean = text.trim();
+    if (!clean || status === "submitted" || status === "streaming") return;
+    setError("");
+    setInput("");
+    await sendMessage({ text: clean });
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }
+  return (
+    <>
+      <Conversation className="mx-auto w-full max-w-4xl">
+        <ConversationContent className="mx-auto w-full max-w-3xl gap-7 px-5 pb-36 pt-10 md:px-8">
+          {messages.length === 0 ? (
+            <div className="flex min-h-[55vh] flex-col justify-center">
+              <div className="mb-7 flex items-center gap-3">
+                <div className="h-px w-8 bg-primary" />
+                <span className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+                  Begin with curiosity
+                </span>
+              </div>
+              <h1 className="max-w-2xl font-serif text-4xl leading-tight tracking-tight md:text-6xl">
+                What would you like to{" "}
+                <em className="font-normal text-primary">truly understand?</em>
+              </h1>
+              <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
+                Tell me the idea—and what you already think it means. We’ll build understanding from
+                there.
+              </p>
+              <div className="mt-8 grid gap-2 sm:grid-cols-3">
+                {starters.map((starter) => (
+                  <Button
+                    key={starter}
+                    variant="outline"
+                    className="h-auto justify-start whitespace-normal px-4 py-3 text-left font-normal"
+                    onClick={() => submitText(starter)}
+                  >
+                    {starter}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            messages.map((message) => (
+              <Message key={message.id} from={message.role}>
+                <MessageContent
+                  className={
+                    message.role === "assistant"
+                      ? "w-full text-[15px] leading-7"
+                      : "bg-primary text-primary-foreground"
+                  }
+                >
+                  {message.parts.map((part, index) =>
+                    part.type === "text" ? (
+                      <MessageResponse key={index}>{part.text}</MessageResponse>
+                    ) : null,
+                  )}
+                </MessageContent>
+              </Message>
+            ))
+          )}
+          {status === "submitted" && (
+            <Message from="assistant">
+              <MessageContent>
+                <Shimmer>Thinking through this with you…</Shimmer>
+              </MessageContent>
+            </Message>
+          )}
+        </ConversationContent>
+        <ConversationScrollButton />
+      </Conversation>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background to-transparent px-4 pb-5 pt-12 md:left-72">
+        <div className="pointer-events-auto mx-auto max-w-3xl">
+          {error && (
+            <p className="mb-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <PromptInput
+            onSubmit={({ text }) => submitText(text)}
+            className="rounded-xl bg-background shadow-[0_12px_40px_-18px_var(--shadow-color)] [--shadow-color:var(--primary)]"
+          >
+            <PromptInputTextarea
+              ref={textareaRef}
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Ask about a concept, or tell me what you think so far…"
+              className="min-h-20 px-4"
+            />
+            <PromptInputFooter className="justify-between">
+              <span className="px-1 text-[11px] text-muted-foreground">
+                Enter to send · Shift + Enter for a new line
+              </span>
+              <PromptInputSubmit
+                status={status}
+                onStop={stop}
+                disabled={!input.trim() && status !== "streaming"}
+              />
+            </PromptInputFooter>
+          </PromptInput>
+        </div>
+      </div>
+    </>
+  );
 }

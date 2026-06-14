@@ -78,14 +78,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "ThinkWise AI — Learn by Thinking" },
+      { name: "description", content: "An AI study coach that builds real understanding through explanations, analogies, and thoughtful questions." },
+      { name: "author", content: "ThinkWise AI" },
+      { property: "og:title", content: "ThinkWise AI — Learn by Thinking" },
+      { property: "og:description", content: "Learn by thinking, not memorizing." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {

@@ -1,0 +1,65 @@
+import { createLovableAiGatewayProvider, getLovableAiGatewayRunId, withLovableAiGatewayRunIdHeader } from "@/lib/ai-gateway.server";
+import { createClient } from "@supabase/supabase-js";
+import { createFileRoute } from "@tanstack/react-router";
+import { convertToModelMessages, streamText, type UIMessage } from "ai";
+import { z } from "zod";
+import type { Database, Json } from "@/integrations/supabase/types";
+
+const BodySchema = z.object({
+  id: z.string().uuid(),
+  messages: z.array(z.unknown()).min(1).max(100),
+});
+
+export const Route = createFileRoute("/api/chat")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const authHeader = request.headers.get("authorization");
+        if (!authHeader?.startsWith("Bearer ")) return new Response("Sign in required", { status: 401 });
+        const parsed = BodySchema.safeParse(await request.json());
+        if (!parsed.success) return new Response("Invalid request", { status: 400 });
+
+        const url = process.env.SUPABASE_URL;
+        const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+        const aiKey = process.env.LOVABLE_API_KEY;
+        if (!url || !key || !aiKey) return new Response("Service configuration unavailable", { status: 500 });
+
+        const token = authHeader.slice(7);
+        const db = createClient<Database>(url, key, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } });
+        const { data: claims, error: claimsError } = await db.auth.getClaims(token);
+        const userId = claims?.claims?.sub;
+        if (claimsError || !userId) return new Response("Session expired", { status: 401 });
+        const { data: topic } = await db.from("topics").select("id,title").eq("id", parsed.data.id).single();
+        if (!topic) return new Response("Topic not found", { status: 404 });
+
+        const messages = parsed.data.messages as UIMessage[];
+        const latest = messages.at(-1);
+        if (latest?.role === "user") {
+          const { error } = await db.from("messages").insert({ topic_id: topic.id, user_id: userId, role: "user", content: latest as unknown as Json });
+          if (error) return new Response("Could not save your message", { status: 500 });
+          if (topic.title === "New topic") {
+            const text = latest.parts.filter((part) => part.type === "text").map((part) => part.text).join(" ").trim();
+            const title = text.length > 54 ? `${text.slice(0, 51)}…` : text;
+            if (title) await db.from("topics").update({ title }).eq("id", topic.id);
+          }
+        }
+
+        const initialRunId = getLovableAiGatewayRunId(request);
+        const gateway = createLovableAiGatewayProvider(aiKey, initialRunId);
+        const result = streamText({
+          model: gateway("google/gemini-3-flash-preview"),
+          system: `You are ThinkWise, a warm Socratic study coach. Help learners understand concepts rather than memorize answers. Start by meeting the learner at their level. Use one vivid analogy, build the explanation in short logical steps, and ask a brief check-for-understanding question. When useful, invite the learner to explain the idea back in their own words. Never be condescending. Do not overwhelm with exhaustive detail. Use clear markdown with short headings and lists.`,
+          messages: await convertToModelMessages(messages),
+        });
+        const response = result.toUIMessageStreamResponse({
+          originalMessages: messages,
+          onFinish: async ({ responseMessage }) => {
+            const { error } = await db.from("messages").insert({ topic_id: topic.id, user_id: userId, role: "assistant", content: responseMessage as unknown as Json });
+            if (error) console.error("Failed to persist assistant message", error.message);
+          },
+        });
+        return withLovableAiGatewayRunIdHeader(response, gateway);
+      },
+    },
+  },
+});

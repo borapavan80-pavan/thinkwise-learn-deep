@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Check, Chrome } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 export const Route = createFileRoute("/auth")({
@@ -64,7 +64,7 @@ function AuthPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{mode === "signin" ? "Welcome back" : "Begin learning"}</p>
           <h2 className="mt-3 font-serif text-4xl tracking-tight">{mode === "signin" ? "Continue your thinking." : "Create your study space."}</h2>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">Your concepts and conversations stay private to your account.</p>
-          <Button variant="outline" className="mt-8 h-11 w-full" onClick={googleSignIn} disabled={busy}><Chrome /> Continue with Google</Button>
+          <Button variant="outline" className="mt-8 h-11 w-full" onClick={googleSignIn} disabled={busy}><span className="grid size-5 place-items-center rounded-full border border-current text-[10px] font-bold">G</span> Continue with Google</Button>
           <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground"><div className="h-px flex-1 bg-border" />OR USE EMAIL<div className="h-px flex-1 bg-border" /></div>
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2"><Label htmlFor="email">Email</Label><Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-11" /></div>

@@ -5,7 +5,10 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
       { title: "Learning Dashboard — ThinkWise AI" },
-      { name: "description", content: "Track your ThinkWise learning progress and reasoning growth." },
+      {
+        name: "description",
+        content: "Track your ThinkWise learning progress and reasoning growth.",
+      },
     ],
   }),
   component: LearningDashboard,

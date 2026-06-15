@@ -57,9 +57,13 @@ export const getLearningDashboard = createServerFn({ method: "GET" })
 
     const rows = messages ?? [];
     const texts = rows.map((row) => ({ ...row, text: messageText(row.content) }));
-    const activeTopicIds = new Set(texts.filter((row) => row.role === "user").map((row) => row.topic_id));
+    const activeTopicIds = new Set(
+      texts.filter((row) => row.role === "user").map((row) => row.topic_id),
+    );
     const masteredTopicIds = new Set(
-      texts.filter((row) => row.role === "assistant" && masteredMarker.test(row.text)).map((row) => row.topic_id),
+      texts
+        .filter((row) => row.role === "assistant" && masteredMarker.test(row.text))
+        .map((row) => row.topic_id),
     );
     const questionsAsked = texts.filter(
       (row) => row.role === "user" && !row.text.startsWith(hintPrefix),
@@ -67,7 +71,9 @@ export const getLearningDashboard = createServerFn({ method: "GET" })
     const hintsUsed = texts.filter(
       (row) => row.role === "user" && row.text.startsWith(hintPrefix),
     ).length;
-    const activeDays = [...new Set(rows.map((row) => row.created_at.slice(0, 10)))].sort().reverse();
+    const activeDays = [...new Set(rows.map((row) => row.created_at.slice(0, 10)))]
+      .sort()
+      .reverse();
     let learningStreak = 0;
     const cursor = new Date();
     const today = cursor.toISOString().slice(0, 10);

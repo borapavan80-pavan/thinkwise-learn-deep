@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 
 type DashboardData = Awaited<ReturnType<typeof getLearningDashboard>>;
 
+// prettier-ignore
 export function LearningDashboard() {
   const dashboardFn = useServerFn(getLearningDashboard);
   const [data, setData] = useState<DashboardData | null>(null);

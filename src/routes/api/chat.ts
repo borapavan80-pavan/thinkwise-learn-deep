@@ -11,8 +11,10 @@ import type { Database, Json } from "@/integrations/supabase/types";
 
 const BodySchema = z.object({
   id: z.string().uuid(),
-  messages: z.array(z.unknown()).min(1).max(100),
+  messages: z.array(z.unknown()).min(1).max(1_000),
 });
+
+const assistantSaveError = "ASSISTANT_MESSAGE_SAVE_FAILED";
 
 export const Route = createFileRoute("/api/chat")({
   server: {
@@ -38,12 +40,12 @@ export const Route = createFileRoute("/api/chat")({
         const { data: claims, error: claimsError } = await db.auth.getClaims(token);
         const userId = claims?.claims?.sub;
         if (claimsError || !userId) return new Response("Session expired", { status: 401 });
-        const { data: topic } = await db
+        const { data: topic, error: topicError } = await db
           .from("topics")
           .select("id,title")
           .eq("id", parsed.data.id)
           .single();
-        if (!topic) return new Response("Topic not found", { status: 404 });
+        if (topicError || !topic) return new Response("Topic not found", { status: 404 });
 
         const messages = parsed.data.messages as UIMessage[];
         const latest = messages.at(-1);
@@ -116,7 +118,17 @@ The student should think, reason, and discover the answer instead of receiving i
               role: "assistant",
               content: responseMessage as unknown as Json,
             });
-            if (error) console.error("Failed to persist assistant message", error.message);
+            if (error) {
+              console.error("Failed to persist assistant message", error.message);
+              throw new Error(assistantSaveError);
+            }
+          },
+          onError: (error) => {
+            if (error instanceof Error && error.message === assistantSaveError) {
+              return "ThinkWise responded, but the response could not be saved. Please retry before leaving this topic.";
+            }
+            console.error("Chat stream failed", error);
+            return "ThinkWise could not complete this response. Please try again.";
           },
         });
         return withLovableAiGatewayRunIdHeader(response, gateway);

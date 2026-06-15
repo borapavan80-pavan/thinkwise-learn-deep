@@ -76,6 +76,7 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
   const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
   useEffect(() => {
     let active = true;
@@ -99,7 +100,7 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
     return () => {
       active = false;
     };
-  }, [topicId, listFn, getFn]);
+  }, [topicId, listFn, getFn, loadAttempt]);
 
   async function newTopic() {
     const created = await createFn({ data: { title: "New topic" } });
@@ -274,6 +275,9 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
             <div>
               <p className="font-serif text-2xl">This topic couldn’t open.</p>
               <p className="mt-2 text-sm text-muted-foreground">{error}</p>
+              <Button className="mt-5" variant="outline" onClick={() => setLoadAttempt((value) => value + 1)}>
+                Try again
+              </Button>
             </div>
           </div>
         ) : (
@@ -325,11 +329,13 @@ function Chat({
     messages: initialMessages,
     transport,
     onError: (cause) => {
-      const text = cause.message.includes("402")
+      const text = cause.message.includes("could not be saved") || cause.message.includes("Could not save")
+        ? "This message wasn’t saved. Please retry before leaving or refreshing this topic."
+        : cause.message.includes("402")
         ? "AI credits are exhausted. Add credits in workspace billing to continue."
         : cause.message.includes("429")
           ? "ThinkWise is receiving many requests. Please try again shortly."
-          : "The explanation was interrupted. Your question is still here—please try again.";
+          : "The response was interrupted. Your question may not be saved—please try again before leaving.";
       setError(text);
     },
     onFinish: () => {

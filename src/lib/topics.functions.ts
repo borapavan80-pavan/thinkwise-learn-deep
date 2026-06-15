@@ -16,6 +16,18 @@ function parseStoredMessages(rows: { content: Json }[]): Json[] {
   });
 }
 
+function messageText(content: Json): string {
+  const parsed = storedMessageSchema.safeParse(content);
+  if (!parsed.success) return "";
+  return parsed.data.parts
+    .filter((part) => part.type === "text" && typeof part.text === "string")
+    .map((part) => String(part.text))
+    .join(" ");
+}
+
+const masteredMarker = /<learning-complete>[\s\S]*?<\/learning-complete>/i;
+const hintPrefix = "I’d like a small hint";
+
 export const listTopics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -25,6 +37,72 @@ export const listTopics = createServerFn({ method: "GET" })
       .order("updated_at", { ascending: false });
     if (error) throw new Error("Could not load your topics.");
     return data;
+  });
+
+export const getLearningDashboard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const [{ data: topics, error: topicError }, { data: messages, error: messageError }] =
+      await Promise.all([
+        context.supabase
+          .from("topics")
+          .select("id,title,created_at,updated_at")
+          .order("updated_at", { ascending: false }),
+        context.supabase
+          .from("messages")
+          .select("topic_id,role,content,created_at")
+          .order("created_at", { ascending: false }),
+      ]);
+    if (topicError || messageError) throw new Error("Could not load your learning progress.");
+
+    const rows = messages ?? [];
+    const texts = rows.map((row) => ({ ...row, text: messageText(row.content) }));
+    const activeTopicIds = new Set(texts.filter((row) => row.role === "user").map((row) => row.topic_id));
+    const masteredTopicIds = new Set(
+      texts.filter((row) => row.role === "assistant" && masteredMarker.test(row.text)).map((row) => row.topic_id),
+    );
+    const questionsAsked = texts.filter(
+      (row) => row.role === "user" && !row.text.startsWith(hintPrefix),
+    ).length;
+    const hintsUsed = texts.filter(
+      (row) => row.role === "user" && row.text.startsWith(hintPrefix),
+    ).length;
+    const activeDays = [...new Set(rows.map((row) => row.created_at.slice(0, 10)))].sort().reverse();
+    let learningStreak = 0;
+    const cursor = new Date();
+    const today = cursor.toISOString().slice(0, 10);
+    const yesterday = new Date(cursor.getTime() - 86_400_000).toISOString().slice(0, 10);
+    if (activeDays[0] === today || activeDays[0] === yesterday) {
+      const date = new Date(`${activeDays[0]}T12:00:00Z`);
+      for (const day of activeDays) {
+        if (day !== date.toISOString().slice(0, 10)) break;
+        learningStreak += 1;
+        date.setUTCDate(date.getUTCDate() - 1);
+      }
+    }
+    const activeCount = activeTopicIds.size;
+    const reasoningSteps = Math.min(1, questionsAsked / Math.max(activeCount * 4, 1));
+    const masteryRatio = masteredTopicIds.size / Math.max(activeCount, 1);
+    const reasoningProgress = Math.round((reasoningSteps * 0.55 + masteryRatio * 0.45) * 100);
+
+    return {
+      topicsLearned: activeCount,
+      questionsAsked,
+      learningStreak,
+      learningProgress: reasoningProgress,
+      conceptsMastered: masteredTopicIds.size,
+      hintsUsed,
+      reasoningProgress,
+      recentActivity: (topics ?? [])
+        .filter((topic) => activeTopicIds.has(topic.id))
+        .slice(0, 6)
+        .map((topic) => ({
+          id: topic.id,
+          title: topic.title,
+          updatedAt: topic.updated_at,
+          mastered: masteredTopicIds.has(topic.id),
+        })),
+    };
   });
 
 export const getTopic = createServerFn({ method: "POST" })

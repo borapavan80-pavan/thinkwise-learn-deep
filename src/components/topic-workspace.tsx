@@ -405,12 +405,19 @@ function Chat({
                         size="sm"
                         className="h-8 px-2 text-xs text-muted-foreground"
                         disabled={status === "submitted" || status === "streaming"}
-                        onClick={() => submitText("I’d like a small hint for the current question. Please give one concise hint without revealing the answer.")}
+                        onClick={() =>
+                          submitText(
+                            "I’d like a small hint for the current question. Please give one concise hint without revealing the answer.",
+                          )
+                        }
                       >
                         <Lightbulb /> Hint
                       </Button>
                       {application && (
-                        <aside className="mt-3 rounded-xl border border-primary/20 bg-accent/35 p-4" aria-label="Real-life application">
+                        <aside
+                          className="mt-3 rounded-xl border border-primary/20 bg-accent/35 p-4"
+                          aria-label="Real-life application"
+                        >
                           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
                             <BriefcaseBusiness className="size-4" /> Real-life application
                           </div>

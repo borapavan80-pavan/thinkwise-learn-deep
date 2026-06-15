@@ -34,7 +34,18 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { BookOpen, LogOut, Menu, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  BriefcaseBusiness,
+  LayoutDashboard,
+  Lightbulb,
+  LogOut,
+  Menu,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Topic = { id: string; title: string; updated_at: string };
@@ -43,6 +54,14 @@ const starters = [
   "Explain compound interest intuitively",
   "How does recursion work?",
 ];
+const learningCompletePattern = /<learning-complete>([\s\S]*?)<\/learning-complete>/i;
+
+function getMessageText(message: UIMessage) {
+  return message.parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join("");
+}
 
 export function TopicWorkspace({ topicId }: { topicId: string }) {
   const navigate = useNavigate();
@@ -183,6 +202,11 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
         )}
       </nav>
       <div className="border-t border-sidebar-border p-3">
+        <Button variant="ghost" className="w-full justify-start" asChild>
+          <a href="/dashboard">
+            <LayoutDashboard /> Learning dashboard
+          </a>
+        </Button>
         <Button
           variant="ghost"
           className="w-full justify-start text-muted-foreground"
@@ -358,23 +382,53 @@ function Chat({
               </div>
             </div>
           ) : (
-            messages.map((message) => (
-              <Message key={message.id} from={message.role}>
-                <MessageContent
-                  className={
-                    message.role === "assistant"
-                      ? "w-full text-[15px] leading-7"
-                      : "bg-primary text-primary-foreground"
-                  }
-                >
-                  {message.parts.map((part, index) =>
-                    part.type === "text" ? (
-                      <MessageResponse key={index}>{part.text}</MessageResponse>
-                    ) : null,
+            messages.map((message) => {
+              const text = getMessageText(message);
+              const application = text.match(learningCompletePattern)?.[1]?.trim();
+              const visibleText = text.replace(learningCompletePattern, "").trim();
+              return (
+                <Message key={message.id} from={message.role}>
+                  <MessageContent
+                    className={
+                      message.role === "assistant"
+                        ? "w-full text-[15px] leading-7"
+                        : "bg-primary text-primary-foreground"
+                    }
+                  >
+                    <MessageResponse>{visibleText}</MessageResponse>
+                  </MessageContent>
+                  {message.role === "assistant" && (
+                    <div className="w-full">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs text-muted-foreground"
+                        disabled={status === "submitted" || status === "streaming"}
+                        onClick={() =>
+                          submitText(
+                            "I’d like a small hint for the current question. Please give one concise hint without revealing the answer.",
+                          )
+                        }
+                      >
+                        <Lightbulb /> Hint
+                      </Button>
+                      {application && (
+                        <aside
+                          className="mt-3 rounded-xl border border-primary/20 bg-accent/35 p-4"
+                          aria-label="Real-life application"
+                        >
+                          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+                            <BriefcaseBusiness className="size-4" /> Real-life application
+                          </div>
+                          <p className="mt-2 text-sm leading-6 text-foreground">{application}</p>
+                        </aside>
+                      )}
+                    </div>
                   )}
-                </MessageContent>
-              </Message>
-            ))
+                </Message>
+              );
+            })
           )}
           {status === "submitted" && (
             <Message from="assistant">

@@ -90,6 +90,7 @@ Strict Rules:
 - Frequently check understanding with short questions.
 - Adapt difficulty based on the student's responses.
 - After the student discovers the concept through reasoning, provide a short, accurate explanation.
+- When the student has clearly understood the concept, end the response with exactly this metadata on a new line: <learning-complete>One concise, accurate real-life application</learning-complete>. Do not use this marker before understanding is demonstrated.
 - Keep every response concise (1-3 sentences maximum).
 
 Example Flow:

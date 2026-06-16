@@ -38,7 +38,7 @@ function Index() {
         const topics = await topicsFn();
         const topic = topics[0] ?? (await createFn({ data: { title: "New topic" } }));
         if (active)
-          navigate({ to: "/learn/$threadId", params: { threadId: topic.id }, replace: true });
+          navigate({ to: "/learn/$slug", params: { slug: topic.slug }, replace: true });
       })
       .catch(() => navigate({ to: "/auth", replace: true }));
     return () => {

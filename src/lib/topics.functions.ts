@@ -37,14 +37,12 @@ function slugify(input: string): string {
   return base || "topic";
 }
 
+type SupabaseDbClient = import("@supabase/supabase-js").SupabaseClient<
+  import("@/integrations/supabase/types").Database
+>;
+
 async function uniqueSlug(
-  supabase: Awaited<ReturnType<typeof requireSupabaseAuth>> extends never
-    ? never
-    : Parameters<typeof parseStoredMessages>[0] extends never
-      ? never
-      : import("@supabase/supabase-js").SupabaseClient<
-          import("@/integrations/supabase/types").Database
-        >,
+  supabase: SupabaseDbClient,
   userId: string,
   desired: string,
   ignoreId?: string,
@@ -65,6 +63,7 @@ async function uniqueSlug(
   }
   return `${base}-${Date.now()}`;
 }
+
 
 const masteredMarker = /<learning-complete>[\s\S]*?<\/learning-complete>/i;
 const hintPrefix = "I’d like a small hint";

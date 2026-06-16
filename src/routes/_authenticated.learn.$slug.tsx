@@ -17,6 +17,6 @@ export const Route = createFileRoute("/_authenticated/learn/$slug")({
 });
 
 function LearnTopicPage() {
-  const { threadId } = Route.useParams();
-  return <TopicWorkspace topicId={threadId} />;
+  const { slug } = Route.useParams();
+  return <TopicWorkspace slug={slug} />;
 }

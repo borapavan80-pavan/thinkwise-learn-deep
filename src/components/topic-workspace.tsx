@@ -179,7 +179,7 @@ export function TopicWorkspace({ slug }: { slug: string }) {
                 className="h-auto min-w-0 flex-1 justify-start px-3 py-2.5 font-normal"
                 onClick={() => {
                   setMobileOpen(false);
-                  navigate({ to: "/learn/$threadId", params: { threadId: item.id } });
+                  navigate({ to: "/learn/$slug", params: { slug: item.slug } });
                 }}
               >
                 <BookOpen className="shrink-0" />

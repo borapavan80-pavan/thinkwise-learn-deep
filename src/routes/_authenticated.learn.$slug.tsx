@@ -1,7 +1,7 @@
 import { TopicWorkspace } from "@/components/topic-workspace";
 import { createFileRoute } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/_authenticated/learn/$threadId")({
+export const Route = createFileRoute("/_authenticated/learn/$slug")({
   head: () => ({
     meta: [
       { title: "Learning Space — ThinkWise AI" },
@@ -17,6 +17,6 @@ export const Route = createFileRoute("/_authenticated/learn/$threadId")({
 });
 
 function LearnTopicPage() {
-  const { threadId } = Route.useParams();
-  return <TopicWorkspace topicId={threadId} />;
+  const { slug } = Route.useParams();
+  return <TopicWorkspace slug={slug} />;
 }

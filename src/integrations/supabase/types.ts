@@ -53,6 +53,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          slug: string
           title: string
           updated_at: string
           user_id: string
@@ -60,6 +61,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          slug: string
           title?: string
           updated_at?: string
           user_id: string
@@ -67,6 +69,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          slug?: string
           title?: string
           updated_at?: string
           user_id?: string
@@ -78,7 +81,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      _slugify: { Args: { input: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

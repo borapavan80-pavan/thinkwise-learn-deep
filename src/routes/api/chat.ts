@@ -64,8 +64,29 @@ export const Route = createFileRoute("/api/chat")({
               .join(" ")
               .trim();
             const title = text.length > 54 ? `${text.slice(0, 51)}…` : text;
-            if (title) await db.from("topics").update({ title }).eq("id", topic.id);
+            if (title) {
+              const baseSlug =
+                text
+                  .toLowerCase()
+                  .normalize("NFKD")
+                  .replace(/[\u0300-\u036f]/g, "")
+                  .replace(/[^a-z0-9]+/g, "-")
+                  .replace(/^-+|-+$/g, "")
+                  .slice(0, 60)
+                  .replace(/-+$/g, "") || "topic";
+              const { data: existing } = await db
+                .from("topics")
+                .select("slug")
+                .eq("user_id", userId)
+                .like("slug", `${baseSlug}%`)
+                .neq("id", topic.id);
+              const taken = new Set((existing ?? []).map((row) => row.slug));
+              let slug = baseSlug;
+              for (let n = 2; taken.has(slug) && n < 10_000; n++) slug = `${baseSlug}-${n}`;
+              await db.from("topics").update({ title, slug }).eq("id", topic.id);
+            }
           }
+
         }
 
         const initialRunId = getLovableAiGatewayRunId(request);

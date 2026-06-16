@@ -127,8 +127,9 @@ export function LearningDashboard() {
               {data.recentActivity.length ? data.recentActivity.map((activity) => (
                 <Link
                   key={activity.id}
-                  to="/learn/$threadId"
-                  params={{ threadId: activity.id }}
+                  to="/learn/$slug"
+                  params={{ slug: activity.slug }}
+
                   className="flex items-center justify-between gap-4 py-4 transition-colors hover:text-primary"
                 >
                   <div className="min-w-0">

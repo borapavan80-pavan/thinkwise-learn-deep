@@ -25,6 +25,46 @@ function messageText(content: Json): string {
     .join(" ");
 }
 
+function slugify(input: string): string {
+  const base = input
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/g, "");
+  return base || "topic";
+}
+
+type SupabaseDbClient = import("@supabase/supabase-js").SupabaseClient<
+  import("@/integrations/supabase/types").Database
+>;
+
+async function uniqueSlug(
+  supabase: SupabaseDbClient,
+  userId: string,
+  desired: string,
+  ignoreId?: string,
+): Promise<string> {
+  const base = slugify(desired);
+  let query = supabase
+    .from("topics")
+    .select("slug")
+    .eq("user_id", userId)
+    .like("slug", `${base}%`);
+  if (ignoreId) query = query.neq("id", ignoreId);
+  const { data } = await query;
+  const taken = new Set((data ?? []).map((row) => row.slug));
+  if (!taken.has(base)) return base;
+  for (let n = 2; n < 10_000; n++) {
+    const candidate = `${base}-${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base}-${Date.now()}`;
+}
+
+
 const masteredMarker = /<learning-complete>[\s\S]*?<\/learning-complete>/i;
 const hintPrefix = "I’d like a small hint";
 
@@ -33,7 +73,7 @@ export const listTopics = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("topics")
-      .select("id,title,updated_at")
+      .select("id,slug,title,updated_at")
       .order("updated_at", { ascending: false });
     if (error) throw new Error("Could not load your topics.");
     return data;
@@ -46,7 +86,7 @@ export const getLearningDashboard = createServerFn({ method: "GET" })
       await Promise.all([
         context.supabase
           .from("topics")
-          .select("id,title,created_at,updated_at")
+          .select("id,slug,title,created_at,updated_at")
           .order("updated_at", { ascending: false }),
         context.supabase
           .from("messages")
@@ -104,6 +144,7 @@ export const getLearningDashboard = createServerFn({ method: "GET" })
         .slice(0, 6)
         .map((topic) => ({
           id: topic.id,
+          slug: topic.slug,
           title: topic.title,
           updatedAt: topic.updated_at,
           mastered: masteredTopicIds.has(topic.id),
@@ -111,20 +152,22 @@ export const getLearningDashboard = createServerFn({ method: "GET" })
     };
   });
 
-export const getTopic = createServerFn({ method: "POST" })
+export const getTopicBySlug = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ topicId: z.string().uuid() }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ slug: z.string().min(1).max(120) }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { data: topic, error: topicError } = await context.supabase
       .from("topics")
-      .select("id,title")
-      .eq("id", data.topicId)
-      .single();
-    if (topicError) throw new Error("Topic not found.");
+      .select("id,slug,title")
+      .eq("slug", data.slug)
+      .maybeSingle();
+    if (topicError || !topic) throw new Error("Topic not found.");
     const { data: rows, error } = await context.supabase
       .from("messages")
       .select("content")
-      .eq("topic_id", data.topicId)
+      .eq("topic_id", topic.id)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true });
     if (error) throw new Error("Could not load this conversation.");
@@ -137,10 +180,11 @@ export const createTopic = createServerFn({ method: "POST" })
     z.object({ title: z.string().trim().min(1).max(120).default("New topic") }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    const slug = await uniqueSlug(context.supabase, context.userId, data.title);
     const { data: topic, error } = await context.supabase
       .from("topics")
-      .insert({ title: data.title, user_id: context.userId })
-      .select("id,title")
+      .insert({ title: data.title, slug, user_id: context.userId })
+      .select("id,slug,title")
       .single();
     if (error) throw new Error("Could not create a topic.");
     return topic;
@@ -152,12 +196,15 @@ export const renameTopic = createServerFn({ method: "POST" })
     z.object({ topicId: z.string().uuid(), title: z.string().trim().min(1).max(120) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    const slug = await uniqueSlug(context.supabase, context.userId, data.title, data.topicId);
+    const { data: topic, error } = await context.supabase
       .from("topics")
-      .update({ title: data.title })
-      .eq("id", data.topicId);
-    if (error) throw new Error("Could not rename the topic.");
-    return { ok: true };
+      .update({ title: data.title, slug })
+      .eq("id", data.topicId)
+      .select("id,slug,title")
+      .single();
+    if (error || !topic) throw new Error("Could not rename the topic.");
+    return topic;
   });
 
 export const deleteTopic = createServerFn({ method: "POST" })

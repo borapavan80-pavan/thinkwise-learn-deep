@@ -25,7 +25,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   createTopic,
   deleteTopic,
-  getTopic,
+  getTopicBySlug,
   listTopics,
   renameTopic,
 } from "@/lib/topics.functions";
@@ -48,7 +48,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type Topic = { id: string; title: string; updated_at: string };
+type Topic = { id: string; slug: string; title: string; updated_at: string };
 const starters = [
   "Why do seasons happen?",
   "Explain compound interest intuitively",
@@ -63,16 +63,17 @@ function getMessageText(message: UIMessage) {
     .join("");
 }
 
-export function TopicWorkspace({ topicId }: { topicId: string }) {
+export function TopicWorkspace({ slug }: { slug: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const listFn = useServerFn(listTopics);
-  const getFn = useServerFn(getTopic);
+  const getFn = useServerFn(getTopicBySlug);
   const createFn = useServerFn(createTopic);
   const deleteFn = useServerFn(deleteTopic);
   const renameFn = useServerFn(renameTopic);
   const [topics, setTopics] = useState<Topic[]>([]);
-  const [topic, setTopic] = useState({ id: topicId, title: "New topic" });
+  const [topic, setTopic] = useState({ id: "", slug, title: "New topic" });
+  const topicId = topic.id;
   const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -83,7 +84,7 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
     setLoading(true);
     setError("");
     setInitialMessages([]);
-    Promise.all([listFn(), getFn({ data: { topicId } })])
+    Promise.all([listFn(), getFn({ data: { slug } })])
       .then(([topicList, detail]) => {
         if (!active) return;
         setTopics(topicList);
@@ -100,12 +101,12 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
     return () => {
       active = false;
     };
-  }, [topicId, listFn, getFn, loadAttempt]);
+  }, [slug, listFn, getFn, loadAttempt]);
 
   async function newTopic() {
     const created = await createFn({ data: { title: "New topic" } });
     setMobileOpen(false);
-    navigate({ to: "/learn/$threadId", params: { threadId: created.id } });
+    navigate({ to: "/learn/$slug", params: { slug: created.slug } });
   }
   async function removeTopic(id: string) {
     const item = topics.find((candidate) => candidate.id === id);
@@ -113,7 +114,8 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
     await deleteFn({ data: { topicId: id } });
     const remaining = topics.filter((item) => item.id !== id);
     if (id === topicId) {
-      if (remaining[0]) navigate({ to: "/learn/$threadId", params: { threadId: remaining[0].id } });
+      if (remaining[0])
+        navigate({ to: "/learn/$slug", params: { slug: remaining[0].slug } });
       else await newTopic();
     } else setTopics(remaining);
   }
@@ -121,9 +123,17 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
     const title = window.prompt("Rename this topic", currentTitle);
     if (!title?.trim() || title.trim() === currentTitle) return;
     const cleanTitle = title.trim();
-    await renameFn({ data: { topicId: id, title: cleanTitle } });
-    setTopics(topics.map((item) => (item.id === id ? { ...item, title: cleanTitle } : item)));
-    if (id === topicId) setTopic({ id, title: cleanTitle });
+    const updated = await renameFn({ data: { topicId: id, title: cleanTitle } });
+    setTopics(
+      topics.map((item) =>
+        item.id === id ? { ...item, title: updated.title, slug: updated.slug } : item,
+      ),
+    );
+    if (id === topicId) {
+      setTopic({ id, slug: updated.slug, title: updated.title });
+      if (updated.slug !== slug)
+        navigate({ to: "/learn/$slug", params: { slug: updated.slug }, replace: true });
+    }
   }
   async function signOut() {
     await queryClient.cancelQueries();
@@ -131,6 +141,7 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }
+
 
   const sidebar = (
     <div className="flex h-full flex-col bg-sidebar">
@@ -168,7 +179,7 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
                 className="h-auto min-w-0 flex-1 justify-start px-3 py-2.5 font-normal"
                 onClick={() => {
                   setMobileOpen(false);
-                  navigate({ to: "/learn/$threadId", params: { threadId: item.id } });
+                  navigate({ to: "/learn/$slug", params: { slug: item.slug } });
                 }}
               >
                 <BookOpen className="shrink-0" />
@@ -293,8 +304,17 @@ export function TopicWorkspace({ topicId }: { topicId: string }) {
               const updated = await listFn();
               setTopics(updated);
               const current = updated.find((item) => item.id === topicId);
-              if (current) setTopic({ id: current.id, title: current.title });
+              if (current) {
+                setTopic({ id: current.id, slug: current.slug, title: current.title });
+                if (current.slug !== slug)
+                  navigate({
+                    to: "/learn/$slug",
+                    params: { slug: current.slug },
+                    replace: true,
+                  });
+              }
             }}
+
           />
         )}
       </section>

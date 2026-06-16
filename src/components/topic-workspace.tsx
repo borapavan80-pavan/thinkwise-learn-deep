@@ -304,8 +304,17 @@ export function TopicWorkspace({ slug }: { slug: string }) {
               const updated = await listFn();
               setTopics(updated);
               const current = updated.find((item) => item.id === topicId);
-              if (current) setTopic({ id: current.id, slug: current.slug, title: current.title });
+              if (current) {
+                setTopic({ id: current.id, slug: current.slug, title: current.title });
+                if (current.slug !== slug)
+                  navigate({
+                    to: "/learn/$slug",
+                    params: { slug: current.slug },
+                    replace: true,
+                  });
+              }
             }}
+
           />
         )}
       </section>

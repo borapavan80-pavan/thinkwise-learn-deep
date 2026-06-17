@@ -37,14 +37,22 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   BookOpen,
   BriefcaseBusiness,
+  FileText,
+  ImageIcon,
   LayoutDashboard,
   Lightbulb,
   LogOut,
   Menu,
+  Mic,
   MoreHorizontal,
+  Paperclip,
+  Paperclip as PaperclipIcon,
   Pencil,
   Plus,
+  Square,
   Trash2,
+  Upload,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 

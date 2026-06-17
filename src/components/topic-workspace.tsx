@@ -431,6 +431,12 @@ function Chat({
               const text = getMessageText(message);
               const application = text.match(learningCompletePattern)?.[1]?.trim();
               const visibleText = text.replace(learningCompletePattern, "").trim();
+              const imageParts = message.parts.filter(
+                (part: any) =>
+                  part.type === "file" &&
+                  typeof part.mediaType === "string" &&
+                  part.mediaType.startsWith("image/"),
+              ) as Array<{ type: "file"; mediaType: string; url: string; filename?: string }>;
               return (
                 <Message key={message.id} from={message.role}>
                   <MessageContent
@@ -440,7 +446,26 @@ function Chat({
                         : "bg-primary text-primary-foreground"
                     }
                   >
-                    <MessageResponse>{visibleText}</MessageResponse>
+                    {imageParts.length > 0 && (
+                      <div className="mb-2 flex flex-wrap gap-2">
+                        {imageParts.map((part, i) => (
+                          <a
+                            key={i}
+                            href={part.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block overflow-hidden rounded-lg border border-border bg-background"
+                          >
+                            <img
+                              src={part.url}
+                              alt={part.filename ?? "Uploaded image"}
+                              className="max-h-64 max-w-[16rem] object-contain sm:max-w-xs"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {visibleText && <MessageResponse>{visibleText}</MessageResponse>}
                   </MessageContent>
                   {message.role === "assistant" && (
                     <div className="w-full">

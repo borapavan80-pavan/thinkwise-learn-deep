@@ -378,12 +378,19 @@ function Chat({
   useEffect(() => {
     textareaRef.current?.focus();
   }, []);
-  async function submitText(text: string) {
+  async function submitText(text: string, files?: File[]) {
     const clean = text.trim();
-    if (!clean || status === "submitted" || status === "streaming") return;
+    const hasFiles = !!files && files.length > 0;
+    if ((!clean && !hasFiles) || status === "submitted" || status === "streaming") return;
     setError("");
     setInput("");
-    await sendMessage({ text: clean });
+    let fileList: FileList | undefined;
+    if (hasFiles) {
+      const dt = new DataTransfer();
+      files!.forEach((f) => dt.items.add(f));
+      fileList = dt.files;
+    }
+    await sendMessage({ text: clean || "Please look at this image.", files: fileList });
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
   return (
@@ -424,6 +431,12 @@ function Chat({
               const text = getMessageText(message);
               const application = text.match(learningCompletePattern)?.[1]?.trim();
               const visibleText = text.replace(learningCompletePattern, "").trim();
+              const imageParts = message.parts.filter(
+                (part: any) =>
+                  part.type === "file" &&
+                  typeof part.mediaType === "string" &&
+                  part.mediaType.startsWith("image/"),
+              ) as Array<{ type: "file"; mediaType: string; url: string; filename?: string }>;
               return (
                 <Message key={message.id} from={message.role}>
                   <MessageContent
@@ -433,7 +446,26 @@ function Chat({
                         : "bg-primary text-primary-foreground"
                     }
                   >
-                    <MessageResponse>{visibleText}</MessageResponse>
+                    {imageParts.length > 0 && (
+                      <div className="mb-2 flex flex-wrap gap-2">
+                        {imageParts.map((part, i) => (
+                          <a
+                            key={i}
+                            href={part.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block overflow-hidden rounded-lg border border-border bg-background"
+                          >
+                            <img
+                              src={part.url}
+                              alt={part.filename ?? "Uploaded image"}
+                              className="max-h-64 max-w-[16rem] object-contain sm:max-w-xs"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {visibleText && <MessageResponse>{visibleText}</MessageResponse>}
                   </MessageContent>
                   {message.role === "assistant" && (
                     <div className="w-full">
@@ -519,7 +551,7 @@ function Composer({
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   status: string;
   stop: () => void;
-  onSubmit: (text: string) => Promise<void>;
+  onSubmit: (text: string, files?: File[]) => Promise<void>;
 }) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [recording, setRecording] = useState(false);
@@ -590,17 +622,20 @@ function Composer({
   }
 
   async function handleSubmit(text: string) {
-    let composed = text.trim();
-    if (attachments.length > 0) {
-      const summary = attachments
+    const composed = text.trim();
+    const imageFiles = attachments.filter((a) => a.kind === "image").map((a) => a.file);
+    const otherAttachments = attachments.filter((a) => a.kind !== "image");
+    let finalText = composed;
+    if (otherAttachments.length > 0) {
+      const summary = otherAttachments
         .map((a) => `• ${a.kind.toUpperCase()}: ${a.file.name}`)
         .join("\n");
-      composed = composed
-        ? `${composed}\n\nAttached for context:\n${summary}`
+      finalText = finalText
+        ? `${finalText}\n\nAttached for context:\n${summary}`
         : `I’ve attached the following for context:\n${summary}`;
     }
-    if (!composed) return;
-    await onSubmit(composed);
+    if (!finalText && imageFiles.length === 0) return;
+    await onSubmit(finalText, imageFiles.length > 0 ? imageFiles : undefined);
     attachments.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
     setAttachments([]);
   }
@@ -618,11 +653,18 @@ function Composer({
       <input
         ref={imageInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
         multiple
         className="hidden"
         onChange={(e) => {
-          addFiles(e.target.files, "image");
+          const allowed = ["image/jpeg", "image/png", "image/webp"];
+          const files = Array.from(e.target.files ?? []).filter((f) => allowed.includes(f.type));
+          if (e.target.files && files.length !== e.target.files.length) {
+            setVoiceError("Only JPG, PNG, and WEBP images are supported.");
+          }
+          const dt = new DataTransfer();
+          files.forEach((f) => dt.items.add(f));
+          addFiles(dt.files, "image");
           e.target.value = "";
         }}
       />

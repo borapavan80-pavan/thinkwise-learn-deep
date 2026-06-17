@@ -37,14 +37,21 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   BookOpen,
   BriefcaseBusiness,
+  FileText,
+  ImageIcon,
   LayoutDashboard,
   Lightbulb,
   LogOut,
   Menu,
+  Mic,
   MoreHorizontal,
+  Paperclip,
   Pencil,
   Plus,
+  Square,
   Trash2,
+  Upload,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -478,30 +485,271 @@ function Chat({
               {error}
             </p>
           )}
-          <PromptInput
-            onSubmit={({ text }) => submitText(text)}
-            className="rounded-xl bg-background shadow-[0_12px_40px_-18px_var(--shadow-color)] [--shadow-color:var(--primary)]"
-          >
-            <PromptInputTextarea
-              ref={textareaRef}
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder="Ask about a concept, or tell me what you think so far…"
-              className="min-h-20 px-4"
-            />
-            <PromptInputFooter className="justify-between">
-              <span className="px-1 text-[11px] text-muted-foreground">
-                Enter to send · Shift + Enter for a new line
-              </span>
-              <PromptInputSubmit
-                status={status}
-                onStop={stop}
-                disabled={!input.trim() && status !== "streaming"}
-              />
-            </PromptInputFooter>
-          </PromptInput>
+          <Composer
+            input={input}
+            setInput={setInput}
+            textareaRef={textareaRef}
+            status={status}
+            stop={stop}
+            onSubmit={submitText}
+          />
         </div>
       </div>
+    </>
+  );
+}
+
+type Attachment = {
+  id: string;
+  file: File;
+  kind: "image" | "pdf" | "file";
+  previewUrl?: string;
+};
+
+function Composer({
+  input,
+  setInput,
+  textareaRef,
+  status,
+  stop,
+  onSubmit,
+}: {
+  input: string;
+  setInput: (value: string) => void;
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  status: string;
+  stop: () => void;
+  onSubmit: (text: string) => Promise<void>;
+}) {
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [recording, setRecording] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    return () => {
+      attachments.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
+    };
+  }, [attachments]);
+
+  function addFiles(list: FileList | null, kind: Attachment["kind"]) {
+    if (!list) return;
+    const next: Attachment[] = Array.from(list).map((file) => ({
+      id: `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2, 7)}`,
+      file,
+      kind,
+      previewUrl: kind === "image" ? URL.createObjectURL(file) : undefined,
+    }));
+    setAttachments((prev) => [...prev, ...next]);
+  }
+
+  function removeAttachment(id: string) {
+    setAttachments((prev) => {
+      const target = prev.find((a) => a.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((a) => a.id !== id);
+    });
+  }
+
+  function toggleVoice() {
+    setVoiceError("");
+    const SR =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      setVoiceError("Voice input isn’t supported in this browser.");
+      return;
+    }
+    if (recording) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const recognition = new SR();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = navigator.language || "en-US";
+    let baseline = input;
+    recognition.onresult = (event: any) => {
+      let transcript = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+      setInput((baseline ? baseline + " " : "") + transcript);
+    };
+    recognition.onerror = (event: any) => {
+      setVoiceError(`Voice input error: ${event.error ?? "unknown"}`);
+      setRecording(false);
+    };
+    recognition.onend = () => setRecording(false);
+    recognitionRef.current = recognition;
+    baseline = input;
+    recognition.start();
+    setRecording(true);
+  }
+
+  async function handleSubmit(text: string) {
+    let composed = text.trim();
+    if (attachments.length > 0) {
+      const summary = attachments
+        .map((a) => `• ${a.kind.toUpperCase()}: ${a.file.name}`)
+        .join("\n");
+      composed = composed
+        ? `${composed}\n\nAttached for context:\n${summary}`
+        : `I’ve attached the following for context:\n${summary}`;
+    }
+    if (!composed) return;
+    await onSubmit(composed);
+    attachments.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
+    setAttachments([]);
+  }
+
+  const sending = status === "submitted" || status === "streaming";
+  const canSend = (input.trim().length > 0 || attachments.length > 0) && !sending;
+
+  return (
+    <>
+      {voiceError && (
+        <p className="mb-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {voiceError}
+        </p>
+      )}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          addFiles(e.target.files, "image");
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          addFiles(e.target.files, "pdf");
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          addFiles(e.target.files, "file");
+          e.target.value = "";
+        }}
+      />
+      <PromptInput
+        onSubmit={({ text }) => handleSubmit(text)}
+        className="rounded-xl bg-background shadow-[0_12px_40px_-18px_var(--shadow-color)] [--shadow-color:var(--primary)]"
+      >
+        {attachments.length > 0 && (
+          <div className="flex flex-wrap gap-2 px-3 pt-3">
+            {attachments.map((a) => (
+              <div
+                key={a.id}
+                className="group relative flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-1.5 pr-7"
+              >
+                {a.kind === "image" && a.previewUrl ? (
+                  <img
+                    src={a.previewUrl}
+                    alt={a.file.name}
+                    className="h-12 w-12 rounded-md object-cover"
+                  />
+                ) : (
+                  <div className="grid h-12 w-12 place-items-center rounded-md bg-background">
+                    {a.kind === "pdf" ? (
+                      <FileText className="size-5 text-primary" />
+                    ) : (
+                      <Paperclip className="size-5 text-muted-foreground" />
+                    )}
+                  </div>
+                )}
+                <div className="min-w-0 max-w-[160px] pr-1">
+                  <p className="truncate text-xs font-medium">{a.file.name}</p>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    {a.kind === "pdf"
+                      ? "PDF document"
+                      : a.kind === "image"
+                        ? "Image"
+                        : "File"}{" "}
+                    · {(a.file.size / 1024).toFixed(0)} KB
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeAttachment(a.id)}
+                  aria-label={`Remove ${a.file.name}`}
+                  className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <PromptInputTextarea
+          ref={textareaRef}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          placeholder="Ask about a concept, or tell me what you think so far…"
+          className="min-h-20 px-4"
+        />
+        <PromptInputFooter className="justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Add attachment"
+                >
+                  <Plus />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top">
+                <DropdownMenuItem onSelect={() => imageInputRef.current?.click()}>
+                  <ImageIcon /> Upload Image
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => pdfInputRef.current?.click()}>
+                  <FileText /> Upload PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
+                  <Upload /> Upload File
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              type="button"
+              variant={recording ? "default" : "ghost"}
+              size="icon-sm"
+              aria-label={recording ? "Stop voice input" : "Start voice input"}
+              aria-pressed={recording}
+              onClick={toggleVoice}
+              className={recording ? "animate-pulse" : ""}
+            >
+              {recording ? <Square /> : <Mic />}
+            </Button>
+            <span className="hidden px-1 text-[11px] text-muted-foreground sm:inline">
+              Enter to send · Shift + Enter for new line
+            </span>
+          </div>
+          <PromptInputSubmit
+            status={status as any}
+            onStop={stop}
+            disabled={!canSend && status !== "streaming"}
+          />
+        </PromptInputFooter>
+      </PromptInput>
     </>
   );
 }

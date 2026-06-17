@@ -622,17 +622,20 @@ function Composer({
   }
 
   async function handleSubmit(text: string) {
-    let composed = text.trim();
-    if (attachments.length > 0) {
-      const summary = attachments
+    const composed = text.trim();
+    const imageFiles = attachments.filter((a) => a.kind === "image").map((a) => a.file);
+    const otherAttachments = attachments.filter((a) => a.kind !== "image");
+    let finalText = composed;
+    if (otherAttachments.length > 0) {
+      const summary = otherAttachments
         .map((a) => `• ${a.kind.toUpperCase()}: ${a.file.name}`)
         .join("\n");
-      composed = composed
-        ? `${composed}\n\nAttached for context:\n${summary}`
+      finalText = finalText
+        ? `${finalText}\n\nAttached for context:\n${summary}`
         : `I’ve attached the following for context:\n${summary}`;
     }
-    if (!composed) return;
-    await onSubmit(composed);
+    if (!finalText && imageFiles.length === 0) return;
+    await onSubmit(finalText, imageFiles.length > 0 ? imageFiles : undefined);
     attachments.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
     setAttachments([]);
   }

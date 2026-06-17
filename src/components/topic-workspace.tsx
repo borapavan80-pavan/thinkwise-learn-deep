@@ -378,12 +378,19 @@ function Chat({
   useEffect(() => {
     textareaRef.current?.focus();
   }, []);
-  async function submitText(text: string) {
+  async function submitText(text: string, files?: File[]) {
     const clean = text.trim();
-    if (!clean || status === "submitted" || status === "streaming") return;
+    const hasFiles = !!files && files.length > 0;
+    if ((!clean && !hasFiles) || status === "submitted" || status === "streaming") return;
     setError("");
     setInput("");
-    await sendMessage({ text: clean });
+    let fileList: FileList | undefined;
+    if (hasFiles) {
+      const dt = new DataTransfer();
+      files!.forEach((f) => dt.items.add(f));
+      fileList = dt.files;
+    }
+    await sendMessage({ text: clean || "Please look at this image.", files: fileList });
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
   return (

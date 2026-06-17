@@ -46,7 +46,6 @@ import {
   Mic,
   MoreHorizontal,
   Paperclip,
-  Paperclip as PaperclipIcon,
   Pencil,
   Plus,
   Square,

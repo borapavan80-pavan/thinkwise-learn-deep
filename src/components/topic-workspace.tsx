@@ -551,7 +551,7 @@ function Composer({
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   status: string;
   stop: () => void;
-  onSubmit: (text: string) => Promise<void>;
+  onSubmit: (text: string, files?: File[]) => Promise<void>;
 }) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [recording, setRecording] = useState(false);

@@ -653,11 +653,18 @@ function Composer({
       <input
         ref={imageInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
         multiple
         className="hidden"
         onChange={(e) => {
-          addFiles(e.target.files, "image");
+          const allowed = ["image/jpeg", "image/png", "image/webp"];
+          const files = Array.from(e.target.files ?? []).filter((f) => allowed.includes(f.type));
+          if (e.target.files && files.length !== e.target.files.length) {
+            setVoiceError("Only JPG, PNG, and WEBP images are supported.");
+          }
+          const dt = new DataTransfer();
+          files.forEach((f) => dt.items.add(f));
+          addFiles(dt.files, "image");
           e.target.value = "";
         }}
       />

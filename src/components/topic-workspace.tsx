@@ -396,7 +396,7 @@ function Chat({
       files!.forEach((f) => dt.items.add(f));
       fileList = dt.files;
     }
-    await sendMessage({ text: clean || "Please look at this image.", files: fileList });
+    await sendMessage({ text: clean || "Please review the attached file(s) and begin a Socratic learning session.", files: fileList });
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
   return (
@@ -437,12 +437,12 @@ function Chat({
               const text = getMessageText(message);
               const application = text.match(learningCompletePattern)?.[1]?.trim();
               const visibleText = text.replace(learningCompletePattern, "").trim();
-              const imageParts = message.parts.filter(
+              const fileParts = message.parts.filter(
                 (part: any) =>
-                  part.type === "file" &&
-                  typeof part.mediaType === "string" &&
-                  part.mediaType.startsWith("image/"),
+                  part.type === "file" && typeof part.mediaType === "string",
               ) as Array<{ type: "file"; mediaType: string; url: string; filename?: string }>;
+              const imageParts = fileParts.filter((p) => p.mediaType.startsWith("image/"));
+              const pdfParts = fileParts.filter((p) => p.mediaType === "application/pdf");
               return (
                 <Message key={message.id} from={message.role}>
                   <MessageContent
@@ -471,6 +471,24 @@ function Chat({
                         ))}
                       </div>
                     )}
+                    {pdfParts.length > 0 && (
+                      <div className="mb-2 flex flex-wrap gap-2">
+                        {pdfParts.map((part, i) => (
+                          <a
+                            key={i}
+                            href={part.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center gap-2 rounded-lg border border-border bg-background/80 px-3 py-2 text-sm text-foreground hover:bg-accent"
+                          >
+                            <FileText className="size-4 shrink-0 text-primary" />
+                            <span className="max-w-[14rem] truncate">
+                              {part.filename ?? "Document.pdf"}
+                            </span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
                     {visibleText && (
                       <AssistantBody
                         id={message.id}
@@ -495,6 +513,20 @@ function Chat({
                         }
                       >
                         <Lightbulb /> Hint
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs text-muted-foreground"
+                        disabled={status === "submitted" || status === "streaming"}
+                        onClick={() =>
+                          submitText(
+                            "Please create a short quiz (3–5 questions) based on the material we’ve covered so far in this conversation, including any uploaded PDFs or images. Ask one question at a time, wait for my answer, then give brief feedback before the next question.",
+                          )
+                        }
+                      >
+                        <FileText /> Quiz me
                       </Button>
                       {application && (
                         <aside
@@ -636,19 +668,22 @@ function Composer({
 
   async function handleSubmit(text: string) {
     const composed = text.trim();
-    const imageFiles = attachments.filter((a) => a.kind === "image").map((a) => a.file);
-    const otherAttachments = attachments.filter((a) => a.kind !== "image");
+    const sendable = attachments.filter(
+      (a) => a.kind === "image" || a.file.type === "application/pdf",
+    );
+    const unsupported = attachments.filter(
+      (a) => a.kind !== "image" && a.file.type !== "application/pdf",
+    );
     let finalText = composed;
-    if (otherAttachments.length > 0) {
-      const summary = otherAttachments
-        .map((a) => `• ${a.kind.toUpperCase()}: ${a.file.name}`)
-        .join("\n");
+    if (unsupported.length > 0) {
+      const summary = unsupported.map((a) => `• ${a.file.name}`).join("\n");
       finalText = finalText
-        ? `${finalText}\n\nAttached for context:\n${summary}`
-        : `I’ve attached the following for context:\n${summary}`;
+        ? `${finalText}\n\nReferenced files (not directly readable):\n${summary}`
+        : `I’ve referenced these files:\n${summary}`;
     }
-    if (!finalText && imageFiles.length === 0) return;
-    await onSubmit(finalText, imageFiles.length > 0 ? imageFiles : undefined);
+    if (!finalText && sendable.length === 0 && unsupported.length === 0) return;
+    const files = sendable.map((a) => a.file);
+    await onSubmit(finalText, files.length > 0 ? files : undefined);
     attachments.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
     setAttachments([]);
   }

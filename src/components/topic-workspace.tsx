@@ -808,3 +808,61 @@ function Composer({
     </>
   );
 }
+
+function AssistantBody({ id, role, text }: { id: string; role: string; text: string }) {
+  const { activeId, state } = useSpeech();
+  const isSpeaking = role === "assistant" && activeId === id && state !== "idle";
+  return (
+    <div
+      className={
+        isSpeaking
+          ? "rounded-md bg-primary/10 ring-1 ring-primary/30 transition-colors px-2 -mx-2 py-1 -my-1"
+          : "transition-colors"
+      }
+    >
+      <MessageResponse>{text}</MessageResponse>
+    </div>
+  );
+}
+
+function MessageSpeaker({ id, text }: { id: string; text: string }) {
+  const { activeId, state, supported, speak, pause, resume, stop } = useSpeech();
+  if (!supported || !text.trim()) return null;
+  const isActive = activeId === id;
+  const speaking = isActive && state === "speaking";
+  const paused = isActive && state === "paused";
+
+  return (
+    <div className="flex items-center gap-0.5">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-8 px-2 text-xs text-muted-foreground"
+        aria-label={speaking ? "Pause reading" : paused ? "Resume reading" : "Read aloud"}
+        aria-pressed={isActive}
+        onClick={() => {
+          if (speaking) pause();
+          else if (paused) resume();
+          else speak(id, text);
+        }}
+      >
+        {speaking ? <Pause /> : paused ? <Play /> : <Volume2 />}
+        {speaking ? "Pause" : paused ? "Resume" : "Listen"}
+      </Button>
+      {isActive && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-8 px-2 text-xs text-muted-foreground"
+          aria-label="Stop reading"
+          onClick={stop}
+        >
+          <VolumeX />
+          Stop
+        </Button>
+      )}
+    </div>
+  );
+}

@@ -636,19 +636,22 @@ function Composer({
 
   async function handleSubmit(text: string) {
     const composed = text.trim();
-    const imageFiles = attachments.filter((a) => a.kind === "image").map((a) => a.file);
-    const otherAttachments = attachments.filter((a) => a.kind !== "image");
+    const sendable = attachments.filter(
+      (a) => a.kind === "image" || a.file.type === "application/pdf",
+    );
+    const unsupported = attachments.filter(
+      (a) => a.kind !== "image" && a.file.type !== "application/pdf",
+    );
     let finalText = composed;
-    if (otherAttachments.length > 0) {
-      const summary = otherAttachments
-        .map((a) => `• ${a.kind.toUpperCase()}: ${a.file.name}`)
-        .join("\n");
+    if (unsupported.length > 0) {
+      const summary = unsupported.map((a) => `• ${a.file.name}`).join("\n");
       finalText = finalText
-        ? `${finalText}\n\nAttached for context:\n${summary}`
-        : `I’ve attached the following for context:\n${summary}`;
+        ? `${finalText}\n\nReferenced files (not directly readable):\n${summary}`
+        : `I’ve referenced these files:\n${summary}`;
     }
-    if (!finalText && imageFiles.length === 0) return;
-    await onSubmit(finalText, imageFiles.length > 0 ? imageFiles : undefined);
+    if (!finalText && sendable.length === 0 && unsupported.length === 0) return;
+    const files = sendable.map((a) => a.file);
+    await onSubmit(finalText, files.length > 0 ? files : undefined);
     attachments.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
     setAttachments([]);
   }

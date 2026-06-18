@@ -47,11 +47,15 @@ import {
   Mic,
   MoreHorizontal,
   Paperclip,
+  Pause,
   Pencil,
+  Play,
   Plus,
   Square,
   Trash2,
   Upload,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";

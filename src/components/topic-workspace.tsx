@@ -471,10 +471,17 @@ function Chat({
                         ))}
                       </div>
                     )}
-                    {visibleText && <MessageResponse>{visibleText}</MessageResponse>}
+                    {visibleText && (
+                      <AssistantBody
+                        id={message.id}
+                        role={message.role}
+                        text={visibleText}
+                      />
+                    )}
                   </MessageContent>
                   {message.role === "assistant" && (
-                    <div className="w-full">
+                    <div className="flex w-full flex-wrap items-center gap-1">
+                      <MessageSpeaker id={message.id} text={visibleText} />
                       <Button
                         type="button"
                         variant="ghost"
@@ -491,7 +498,7 @@ function Chat({
                       </Button>
                       {application && (
                         <aside
-                          className="mt-3 rounded-xl border border-primary/20 bg-accent/35 p-4"
+                          className="mt-3 w-full rounded-xl border border-primary/20 bg-accent/35 p-4"
                           aria-label="Real-life application"
                         >
                           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">

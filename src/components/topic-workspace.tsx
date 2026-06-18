@@ -396,7 +396,7 @@ function Chat({
       files!.forEach((f) => dt.items.add(f));
       fileList = dt.files;
     }
-    await sendMessage({ text: clean || "Please look at this image.", files: fileList });
+    await sendMessage({ text: clean || "Please review the attached file(s) and begin a Socratic learning session.", files: fileList });
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
   return (

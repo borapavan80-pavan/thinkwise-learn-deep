@@ -308,26 +308,27 @@ export function TopicWorkspace({ slug }: { slug: string }) {
             </div>
           </div>
         ) : (
-          <Chat
-            key={topicId}
-            topicId={topicId}
-            initialMessages={initialMessages}
-            onComplete={async () => {
-              const updated = await listFn();
-              setTopics(updated);
-              const current = updated.find((item) => item.id === topicId);
-              if (current) {
-                setTopic({ id: current.id, slug: current.slug, title: current.title });
-                if (current.slug !== slug)
-                  navigate({
-                    to: "/learn/$slug",
-                    params: { slug: current.slug },
-                    replace: true,
-                  });
-              }
-            }}
-
-          />
+          <SpeechProvider>
+            <Chat
+              key={topicId}
+              topicId={topicId}
+              initialMessages={initialMessages}
+              onComplete={async () => {
+                const updated = await listFn();
+                setTopics(updated);
+                const current = updated.find((item) => item.id === topicId);
+                if (current) {
+                  setTopic({ id: current.id, slug: current.slug, title: current.title });
+                  if (current.slug !== slug)
+                    navigate({
+                      to: "/learn/$slug",
+                      params: { slug: current.slug },
+                      replace: true,
+                    });
+                }
+              }}
+            />
+          </SpeechProvider>
         )}
       </section>
     </main>

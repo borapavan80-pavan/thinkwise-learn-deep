@@ -437,12 +437,12 @@ function Chat({
               const text = getMessageText(message);
               const application = text.match(learningCompletePattern)?.[1]?.trim();
               const visibleText = text.replace(learningCompletePattern, "").trim();
-              const imageParts = message.parts.filter(
+              const fileParts = message.parts.filter(
                 (part: any) =>
-                  part.type === "file" &&
-                  typeof part.mediaType === "string" &&
-                  part.mediaType.startsWith("image/"),
+                  part.type === "file" && typeof part.mediaType === "string",
               ) as Array<{ type: "file"; mediaType: string; url: string; filename?: string }>;
+              const imageParts = fileParts.filter((p) => p.mediaType.startsWith("image/"));
+              const pdfParts = fileParts.filter((p) => p.mediaType === "application/pdf");
               return (
                 <Message key={message.id} from={message.role}>
                   <MessageContent
@@ -467,6 +467,24 @@ function Chat({
                               alt={part.filename ?? "Uploaded image"}
                               className="max-h-64 max-w-[16rem] object-contain sm:max-w-xs"
                             />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {pdfParts.length > 0 && (
+                      <div className="mb-2 flex flex-wrap gap-2">
+                        {pdfParts.map((part, i) => (
+                          <a
+                            key={i}
+                            href={part.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center gap-2 rounded-lg border border-border bg-background/80 px-3 py-2 text-sm text-foreground hover:bg-accent"
+                          >
+                            <FileText className="size-4 shrink-0 text-primary" />
+                            <span className="max-w-[14rem] truncate">
+                              {part.filename ?? "Document.pdf"}
+                            </span>
                           </a>
                         ))}
                       </div>

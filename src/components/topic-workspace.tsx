@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { SpeechProvider, useSpeech } from "@/hooks/use-speech";
 import { supabase } from "@/integrations/supabase/client";
 import {
   createTopic,
@@ -46,11 +47,15 @@ import {
   Mic,
   MoreHorizontal,
   Paperclip,
+  Pause,
   Pencil,
+  Play,
   Plus,
   Square,
   Trash2,
   Upload,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -303,26 +308,27 @@ export function TopicWorkspace({ slug }: { slug: string }) {
             </div>
           </div>
         ) : (
-          <Chat
-            key={topicId}
-            topicId={topicId}
-            initialMessages={initialMessages}
-            onComplete={async () => {
-              const updated = await listFn();
-              setTopics(updated);
-              const current = updated.find((item) => item.id === topicId);
-              if (current) {
-                setTopic({ id: current.id, slug: current.slug, title: current.title });
-                if (current.slug !== slug)
-                  navigate({
-                    to: "/learn/$slug",
-                    params: { slug: current.slug },
-                    replace: true,
-                  });
-              }
-            }}
-
-          />
+          <SpeechProvider>
+            <Chat
+              key={topicId}
+              topicId={topicId}
+              initialMessages={initialMessages}
+              onComplete={async () => {
+                const updated = await listFn();
+                setTopics(updated);
+                const current = updated.find((item) => item.id === topicId);
+                if (current) {
+                  setTopic({ id: current.id, slug: current.slug, title: current.title });
+                  if (current.slug !== slug)
+                    navigate({
+                      to: "/learn/$slug",
+                      params: { slug: current.slug },
+                      replace: true,
+                    });
+                }
+              }}
+            />
+          </SpeechProvider>
         )}
       </section>
     </main>
@@ -465,10 +471,17 @@ function Chat({
                         ))}
                       </div>
                     )}
-                    {visibleText && <MessageResponse>{visibleText}</MessageResponse>}
+                    {visibleText && (
+                      <AssistantBody
+                        id={message.id}
+                        role={message.role}
+                        text={visibleText}
+                      />
+                    )}
                   </MessageContent>
                   {message.role === "assistant" && (
-                    <div className="w-full">
+                    <div className="flex w-full flex-wrap items-center gap-1">
+                      <MessageSpeaker id={message.id} text={visibleText} />
                       <Button
                         type="button"
                         variant="ghost"
@@ -485,7 +498,7 @@ function Chat({
                       </Button>
                       {application && (
                         <aside
-                          className="mt-3 rounded-xl border border-primary/20 bg-accent/35 p-4"
+                          className="mt-3 w-full rounded-xl border border-primary/20 bg-accent/35 p-4"
                           aria-label="Real-life application"
                         >
                           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
@@ -793,5 +806,63 @@ function Composer({
         </PromptInputFooter>
       </PromptInput>
     </>
+  );
+}
+
+function AssistantBody({ id, role, text }: { id: string; role: string; text: string }) {
+  const { activeId, state } = useSpeech();
+  const isSpeaking = role === "assistant" && activeId === id && state !== "idle";
+  return (
+    <div
+      className={
+        isSpeaking
+          ? "rounded-md bg-primary/10 ring-1 ring-primary/30 transition-colors px-2 -mx-2 py-1 -my-1"
+          : "transition-colors"
+      }
+    >
+      <MessageResponse>{text}</MessageResponse>
+    </div>
+  );
+}
+
+function MessageSpeaker({ id, text }: { id: string; text: string }) {
+  const { activeId, state, supported, speak, pause, resume, stop } = useSpeech();
+  if (!supported || !text.trim()) return null;
+  const isActive = activeId === id;
+  const speaking = isActive && state === "speaking";
+  const paused = isActive && state === "paused";
+
+  return (
+    <div className="flex items-center gap-0.5">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-8 px-2 text-xs text-muted-foreground"
+        aria-label={speaking ? "Pause reading" : paused ? "Resume reading" : "Read aloud"}
+        aria-pressed={isActive}
+        onClick={() => {
+          if (speaking) pause();
+          else if (paused) resume();
+          else speak(id, text);
+        }}
+      >
+        {speaking ? <Pause /> : paused ? <Play /> : <Volume2 />}
+        {speaking ? "Pause" : paused ? "Resume" : "Listen"}
+      </Button>
+      {isActive && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-8 px-2 text-xs text-muted-foreground"
+          aria-label="Stop reading"
+          onClick={stop}
+        >
+          <VolumeX />
+          Stop
+        </Button>
+      )}
+    </div>
   );
 }

@@ -514,6 +514,20 @@ function Chat({
                       >
                         <Lightbulb /> Hint
                       </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs text-muted-foreground"
+                        disabled={status === "submitted" || status === "streaming"}
+                        onClick={() =>
+                          submitText(
+                            "Please create a short quiz (3–5 questions) based on the material we’ve covered so far in this conversation, including any uploaded PDFs or images. Ask one question at a time, wait for my answer, then give brief feedback before the next question.",
+                          )
+                        }
+                      >
+                        <FileText /> Quiz me
+                      </Button>
                       {application && (
                         <aside
                           className="mt-3 w-full rounded-xl border border-primary/20 bg-accent/35 p-4"

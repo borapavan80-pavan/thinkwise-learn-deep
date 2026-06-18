@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { SpeechProvider, useSpeech } from "@/hooks/use-speech";
 import { supabase } from "@/integrations/supabase/client";
 import {
   createTopic,

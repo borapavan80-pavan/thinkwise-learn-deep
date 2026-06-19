@@ -37,6 +37,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   BookOpen,
+  BrainCircuit,
   BriefcaseBusiness,
   FileText,
   ImageIcon,

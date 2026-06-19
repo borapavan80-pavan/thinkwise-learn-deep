@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { getLearningDashboard } from "@/lib/topics.functions";
+import { listQuizAttempts } from "@/lib/quiz.functions";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -14,10 +15,12 @@ import {
   Flame,
   Gauge,
   Lightbulb,
+  Trophy,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 type DashboardData = Awaited<ReturnType<typeof getLearningDashboard>>;
+type QuizAttempt = Awaited<ReturnType<typeof listQuizAttempts>>[number];
 
 // prettier-ignore
 export function LearningDashboard() {

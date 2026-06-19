@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { getLearningDashboard } from "@/lib/topics.functions";
+import { listQuizAttempts } from "@/lib/quiz.functions";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -14,15 +15,19 @@ import {
   Flame,
   Gauge,
   Lightbulb,
+  Trophy,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 type DashboardData = Awaited<ReturnType<typeof getLearningDashboard>>;
+type QuizAttempt = Awaited<ReturnType<typeof listQuizAttempts>>[number];
 
 // prettier-ignore
 export function LearningDashboard() {
   const dashboardFn = useServerFn(getLearningDashboard);
+  const quizFn = useServerFn(listQuizAttempts);
   const [data, setData] = useState<DashboardData | null>(null);
+  const [quizzes, setQuizzes] = useState<QuizAttempt[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -30,10 +35,13 @@ export function LearningDashboard() {
     dashboardFn()
       .then((result) => active && setData(result))
       .catch((cause) => active && setError(cause instanceof Error ? cause.message : "Progress unavailable."));
+    quizFn()
+      .then((rows) => active && setQuizzes(rows as QuizAttempt[]))
+      .catch(() => {});
     return () => {
       active = false;
     };
-  }, [dashboardFn]);
+  }, [dashboardFn, quizFn]);
 
   if (!data && !error) {
     return (
@@ -67,11 +75,18 @@ export function LearningDashboard() {
               </p>
             </div>
           </div>
-          <Button variant="outline" asChild>
-            <Link to="/">
-              <ArrowLeft /> Back to learning
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/quiz">
+                <BrainCircuit /> Quiz mode
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/">
+                <ArrowLeft /> Back to learning
+              </Link>
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -146,6 +161,40 @@ export function LearningDashboard() {
             </div>
           </section>
         </div>
+
+        <section aria-labelledby="quiz-history-title" className="mt-8">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Trophy className="size-5 text-primary" />
+              <h2 id="quiz-history-title" className="font-serif text-2xl">Recent quizzes</h2>
+            </div>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/quiz">Take a quiz</Link>
+            </Button>
+          </div>
+          <div className="mt-4 divide-y rounded-xl border bg-card px-5">
+            {quizzes.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                No quizzes yet — head to Quiz Mode to test what you've learned.
+              </p>
+            ) : (
+              quizzes.slice(0, 6).map((q) => {
+                const pct = Math.round((q.score / Math.max(q.total, 1)) * 100);
+                return (
+                  <div key={q.id} className="flex items-center justify-between gap-4 py-4">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{q.topic_title}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {new Date(q.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · {q.score}/{q.total}
+                      </p>
+                    </div>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${pct >= 80 ? "bg-primary/15 text-primary" : pct >= 50 ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-destructive/15 text-destructive"}`}>{pct}%</span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
       </div>
     </main>
   );

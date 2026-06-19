@@ -37,6 +37,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   BookOpen,
+  BrainCircuit,
   BriefcaseBusiness,
   FileText,
   ImageIcon,
@@ -226,6 +227,11 @@ export function TopicWorkspace({ slug }: { slug: string }) {
         )}
       </nav>
       <div className="border-t border-sidebar-border p-3">
+        <Button variant="ghost" className="w-full justify-start" asChild>
+          <a href="/quiz">
+            <BrainCircuit /> Quiz mode
+          </a>
+        </Button>
         <Button variant="ghost" className="w-full justify-start" asChild>
           <a href="/dashboard">
             <LayoutDashboard /> Learning dashboard

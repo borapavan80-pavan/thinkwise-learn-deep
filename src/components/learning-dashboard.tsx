@@ -25,7 +25,9 @@ type QuizAttempt = Awaited<ReturnType<typeof listQuizAttempts>>[number];
 // prettier-ignore
 export function LearningDashboard() {
   const dashboardFn = useServerFn(getLearningDashboard);
+  const quizFn = useServerFn(listQuizAttempts);
   const [data, setData] = useState<DashboardData | null>(null);
+  const [quizzes, setQuizzes] = useState<QuizAttempt[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -33,10 +35,13 @@ export function LearningDashboard() {
     dashboardFn()
       .then((result) => active && setData(result))
       .catch((cause) => active && setError(cause instanceof Error ? cause.message : "Progress unavailable."));
+    quizFn()
+      .then((rows) => active && setQuizzes(rows as QuizAttempt[]))
+      .catch(() => {});
     return () => {
       active = false;
     };
-  }, [dashboardFn]);
+  }, [dashboardFn, quizFn]);
 
   if (!data && !error) {
     return (

@@ -75,11 +75,18 @@ export function LearningDashboard() {
               </p>
             </div>
           </div>
-          <Button variant="outline" asChild>
-            <Link to="/">
-              <ArrowLeft /> Back to learning
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/quiz">
+                <BrainCircuit /> Quiz mode
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/">
+                <ArrowLeft /> Back to learning
+              </Link>
+            </Button>
+          </div>
         </div>
       </header>
 

@@ -54,10 +54,12 @@ export function QuizMode() {
   const [quiz, setQuiz] = useState<QuizData | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState(false);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [error, setError] = useState("");
   const [bootLoading, setBootLoading] = useState(true);
+
+  const currentAnswer = answers[currentIdx] ?? null;
+  const revealed = currentAnswer !== null;
 
   useEffect(() => {
     let active = true;
@@ -83,14 +85,15 @@ export function QuizMode() {
       const result = await genFn({
         data: { topicId: topicId ?? undefined, questionCount: 10 },
       });
-      setQuiz(result as QuizData);
+      const data = result as QuizData;
+      setQuiz(data);
       setCurrentIdx(0);
       setSelected(null);
-      setRevealed(false);
-      setAnswers([]);
+      setAnswers(new Array(data.questions.length).fill(null));
       setStage("active");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not generate a quiz.");
+    } catch {
+      // Never surface schema/technical errors to the learner.
+      setError("We couldn't build a quiz right now. Please try again in a moment.");
       setStage("setup");
     }
   }
@@ -99,19 +102,31 @@ export function QuizMode() {
     if (selected === null || !quiz || revealed) return;
     const q = quiz.questions[currentIdx];
     const correct = selected === q.correctIndex;
-    setAnswers((prev) => [...prev, { selectedIndex: selected, correct }]);
-    setRevealed(true);
+    setAnswers((prev) => {
+      const next = [...prev];
+      next[currentIdx] = { selectedIndex: selected, correct };
+      return next;
+    });
+  }
+
+  function prevQuestion() {
+    if (currentIdx === 0) return;
+    const idx = currentIdx - 1;
+    setCurrentIdx(idx);
+    setSelected(answers[idx]?.selectedIndex ?? null);
   }
 
   async function nextQuestion() {
     if (!quiz) return;
     if (currentIdx + 1 < quiz.questions.length) {
-      setCurrentIdx((i) => i + 1);
-      setSelected(null);
-      setRevealed(false);
+      const idx = currentIdx + 1;
+      setCurrentIdx(idx);
+      setSelected(answers[idx]?.selectedIndex ?? null);
       return;
     }
-    const finalAnswers = answers;
+    const finalAnswers = answers.map(
+      (a) => a ?? { selectedIndex: -1, correct: false },
+    );
     const score = finalAnswers.filter((a) => a.correct).length;
     try {
       await saveFn({
@@ -137,9 +152,9 @@ export function QuizMode() {
     setQuiz(null);
     setAnswers([]);
     setSelected(null);
-    setRevealed(false);
     setCurrentIdx(0);
   }
+
 
   const headerEl = (
     <header className="border-b bg-sidebar/60">

@@ -551,7 +551,15 @@ function ActiveQuiz({
         )}
       </div>
 
-      <div className="mt-6 flex justify-end">
+      <div className="mt-6 flex items-center justify-between gap-3">
+        <Button
+          size="lg"
+          variant="ghost"
+          disabled={!canGoPrev}
+          onClick={onPrev}
+        >
+          Previous
+        </Button>
         {!revealed ? (
           <Button size="lg" disabled={selected === null} onClick={onSubmit}>
             Check answer

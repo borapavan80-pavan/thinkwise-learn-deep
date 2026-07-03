@@ -441,6 +441,8 @@ function ActiveQuiz({
   onSelect,
   onSubmit,
   onNext,
+  onPrev,
+  canGoPrev,
 }: {
   quiz: QuizData;
   currentIdx: number;
@@ -449,6 +451,8 @@ function ActiveQuiz({
   onSelect: (i: number) => void;
   onSubmit: () => void;
   onNext: () => void;
+  onPrev: () => void;
+  canGoPrev: boolean;
 }) {
   const q = quiz.questions[currentIdx];
   const progress = ((currentIdx + (revealed ? 1 : 0)) / quiz.questions.length) * 100;

@@ -32,7 +32,7 @@ type Attempt = {
   total: number;
   created_at: string;
 };
-type Answer = { selectedIndex: number; correct: boolean };
+type Answer = { selectedIndex: number; correct: boolean } | null;
 type QuizData = {
   topicId: string | null;
   topicTitle: string;

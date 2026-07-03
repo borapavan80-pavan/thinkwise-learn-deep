@@ -217,6 +217,8 @@ export function QuizMode() {
             onSelect={setSelected}
             onSubmit={submitAnswer}
             onNext={nextQuestion}
+            onPrev={prevQuestion}
+            canGoPrev={currentIdx > 0}
           />
         )}
         {stage === "summary" && quiz && (

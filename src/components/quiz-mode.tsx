@@ -585,7 +585,7 @@ function SummaryView({
   onRestart: () => void;
   onBack: () => void;
 }) {
-  const score = answers.filter((a) => a.correct).length;
+  const score = answers.filter((a) => a?.correct).length;
   const total = quiz.questions.length;
   const pct = Math.round((score / total) * 100);
   const verdict = useMemo(() => {
@@ -594,6 +594,28 @@ function SummaryView({
     if (pct >= 50) return { tone: "Good effort", note: "Review the explanations and try again." };
     return { tone: "Keep going", note: "Head back to the topic and re-explore the key ideas." };
   }, [pct]);
+
+  const strengths = useMemo(
+    () =>
+      quiz.questions
+        .filter((_, i) => answers[i]?.correct)
+        .slice(0, 4)
+        .map((q) => q.question),
+    [quiz, answers],
+  );
+  const weakConcepts = useMemo(
+    () =>
+      quiz.questions
+        .filter((_, i) => !answers[i]?.correct)
+        .slice(0, 4)
+        .map((q) => q.question),
+    [quiz, answers],
+  );
+  const recommendation = useMemo(() => {
+    if (weakConcepts.length === 0)
+      return `Move on to a new challenge — try quizzing yourself on a different topic to broaden your understanding.`;
+    return `Revisit "${quiz.topicTitle}" and re-explore the ${weakConcepts.length} idea${weakConcepts.length > 1 ? "s" : ""} you missed above with ThinkWise AI.`;
+  }, [weakConcepts, quiz.topicTitle]);
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -614,6 +636,47 @@ function SummaryView({
           </Button>
         </div>
       </section>
+
+      <section className="grid gap-4 md:grid-cols-2">
+        <div className="rounded-2xl border bg-card p-5 shadow-sm">
+          <h3 className="flex items-center gap-2 font-serif text-lg text-primary">
+            <CheckCircle2 className="size-4" /> Strengths
+          </h3>
+          {strengths.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              No correct answers yet — every attempt teaches you something.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2 text-sm leading-6 text-foreground/90">
+              {strengths.map((s, i) => (
+                <li key={i} className="line-clamp-2">• {s}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="rounded-2xl border bg-card p-5 shadow-sm">
+          <h3 className="flex items-center gap-2 font-serif text-lg text-destructive">
+            <XCircle className="size-4" /> Weak concepts
+          </h3>
+          {weakConcepts.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              None — you nailed every question in this quiz.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2 text-sm leading-6 text-foreground/90">
+              {weakConcepts.map((s, i) => (
+                <li key={i} className="line-clamp-2">• {s}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-primary/30 bg-primary/5 p-5">
+        <h3 className="font-serif text-lg">What to learn next</h3>
+        <p className="mt-2 text-sm leading-6 text-foreground/90">{recommendation}</p>
+      </section>
+
 
       <section aria-labelledby="review">
         <h3 id="review" className="font-serif text-xl">

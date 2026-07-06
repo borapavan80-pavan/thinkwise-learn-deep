@@ -8,7 +8,13 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Check } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+function safeNext(input: unknown): string {
+  if (typeof input !== "string" || !input.startsWith("/") || input.startsWith("//")) return "/";
+  return input;
+}
+
 export const Route = createFileRoute("/auth")({
+  validateSearch: (s: Record<string, unknown>) => ({ next: safeNext(s.next) }),
   head: () => ({
     meta: [
       { title: "Sign in — ThinkWise AI" },
@@ -25,6 +31,8 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
+  const returnTarget = `${window.location.origin}${next}`;
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,25 +50,29 @@ function AuthPage() {
         ? await supabase.auth.signUp({
             email,
             password,
-            options: { emailRedirectTo: window.location.origin },
+            options: { emailRedirectTo: returnTarget },
           })
         : await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (result.error) return setError(result.error.message);
     if (mode === "signup" && !result.data.session)
       return setNotice("Check your inbox to confirm your account.");
-    navigate({ to: "/" });
+    if (next && next !== "/") window.location.href = returnTarget;
+    else navigate({ to: "/" });
   }
 
   async function googleSignIn() {
     setBusy(true);
     setError("");
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+      redirect_uri: returnTarget,
     });
     setBusy(false);
     if (result.error) setError(result.error.message);
-    else if (!result.redirected) navigate({ to: "/" });
+    else if (!result.redirected) {
+      if (next && next !== "/") window.location.href = returnTarget;
+      else navigate({ to: "/" });
+    }
   }
 
   return (

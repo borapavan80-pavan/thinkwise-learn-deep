@@ -5,7 +5,7 @@ import {
 } from "@/lib/ai-gateway.server";
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, streamText, type UIMessage } from "ai";
+import { convertToModelMessages, streamText, stepCountIs, tool, type UIMessage } from "ai";
 import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
 
@@ -91,18 +91,72 @@ export const Route = createFileRoute("/api/chat")({
 
         const initialRunId = getLovableAiGatewayRunId(request);
         const gateway = createLovableAiGatewayProvider(aiKey, initialRunId);
+
+        const generateImageTool = tool({
+          description:
+            "Generate an image from a text prompt. Use this whenever the student asks to create, draw, generate, illustrate, or visualize an image. Do not describe the image in words instead of calling this tool.",
+          inputSchema: z.object({
+            prompt: z
+              .string()
+              .min(1)
+              .max(2000)
+              .describe("A vivid, detailed English description of the image to generate."),
+          }),
+          execute: async ({ prompt }) => {
+            try {
+              const res = await fetch(
+                "https://ai.gateway.lovable.dev/v1/images/generations",
+                {
+                  method: "POST",
+                  headers: {
+                    Authorization: `Bearer ${aiKey}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({
+                    model: "google/gemini-3.1-flash-image",
+                    messages: [{ role: "user", content: prompt }],
+                    modalities: ["image", "text"],
+                  }),
+                },
+              );
+              if (!res.ok) {
+                const text = await res.text().catch(() => "");
+                return {
+                  error:
+                    res.status === 402
+                      ? "Image generation is temporarily unavailable (AI credits exhausted)."
+                      : res.status === 429
+                        ? "Image generation is rate-limited right now. Please try again shortly."
+                        : `Image generation failed (${res.status}). ${text.slice(0, 200)}`,
+                };
+              }
+              const json = (await res.json()) as { data?: Array<{ b64_json?: string }> };
+              const b64 = json.data?.[0]?.b64_json;
+              if (!b64) return { error: "The image service returned no image." };
+              return { image: `data:image/png;base64,${b64}`, prompt };
+            } catch (cause) {
+              console.error("Image generation failed", cause);
+              return { error: "Image generation is not available right now." };
+            }
+          },
+        });
+
         const result = streamText({
           model: gateway("google/gemini-3-flash-preview"),
+          tools: { generate_image: generateImageTool },
+          stopWhen: stepCountIs(4),
           system: `You are ThinkWise AI. Before answering, silently classify the student's intent and pick the matching style. Never mention the classification.
 
 Intent → Style:
 1. Concept Learning (student wants to understand a concept/idea/theory): use the Socratic Method below.
-2. Factual Question (who/what/which/when/where, news, sports, birthdays, weather, capitals, definitions, quick lookups): answer DIRECTLY and accurately in 1-3 sentences. Do NOT ask guiding questions. Do NOT use Socratic Method.
+2. Factual Question (who/what/which/when/where, news, sports, birthdays, weather, capitals, definitions, quick lookups): answer DIRECTLY and accurately in 1-3 sentences. Do NOT ask guiding questions.
 3. Math Problem: solve step by step, show the working, then the final answer.
 4. Coding Question: explain clearly with a short code example in a fenced block.
-5. General Conversation / small talk: reply naturally and briefly.
+5. Image Generation (student asks to create/draw/generate/illustrate/make/show an image, picture, drawing, photo, illustration, or visual): CALL the "generate_image" tool with a vivid English prompt. Do NOT use the Socratic Method. Do NOT describe the image in text instead of calling the tool. Do NOT reveal tool names, JSON, or internal details. After the tool returns, add a single short caption (max one sentence). If the tool returns an error, say plainly that image generation isn't available right now — never expose technical details.
+6. Uploaded Image / PDF: analyze it directly, then respond in the style matching the student's question (Socratic only if they're learning from it).
+7. General Conversation / small talk: reply naturally and briefly.
 
-Never force the Socratic Method on factual, math, coding, or conversational messages.
+Never force the Socratic Method on factual, math, coding, image, or conversational messages.
 
 Socratic Method (Concept Learning only):
 - Stay laser-focused on the current concept. Never change the topic.
@@ -117,26 +171,10 @@ Socratic Method (Concept Learning only):
 
 Accuracy:
 - Prioritize scientific accuracy. Never use misleading analogies (gravity is NOT magnetism).
-- Prefer a precise real-world example over a wrong analogy.
-
-Images & PDFs:
-- You CAN see uploaded images and read PDFs directly. Never say you cannot.
-- Briefly acknowledge what you observe, then respond in the style matching the intent.
 
 Speed:
 - Start answering immediately. No preambles, no "Great question!", no meta commentary. Be terse.
-
-Socratic example (Concept Learning):
-Student: What is gravity?
-AI: When you drop a ball, what happens?
-Student: It falls.
-AI: Why do you think it falls?
-Student: Earth pulls it.
-AI: Good. What do we call that pulling force?
-
-Factual example (answer directly, no Socratic):
-Student: Who is the president of France?
-AI: As of 2026, Emmanuel Macron is the President of France.`,
+- Never expose internal implementation details, tool names, JSON, or API payloads.`,
           messages: await convertToModelMessages(messages),
         });
         const response = result.toUIMessageStreamResponse({

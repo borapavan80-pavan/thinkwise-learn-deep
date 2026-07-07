@@ -449,6 +449,35 @@ function Chat({
               ) as Array<{ type: "file"; mediaType: string; url: string; filename?: string }>;
               const imageParts = fileParts.filter((p) => p.mediaType.startsWith("image/"));
               const pdfParts = fileParts.filter((p) => p.mediaType === "application/pdf");
+              const generatedImages = message.parts
+                .filter(
+                  (part: any) =>
+                    part.type === "tool-generate_image" &&
+                    part.state === "output-available" &&
+                    part.output &&
+                    typeof part.output.image === "string",
+                )
+                .map((part: any) => ({
+                  url: part.output.image as string,
+                  prompt: (part.output.prompt as string | undefined) ?? "Generated image",
+                }));
+              const generatingImage = message.parts.some(
+                (part: any) =>
+                  part.type === "tool-generate_image" &&
+                  (part.state === "input-streaming" ||
+                    part.state === "input-available" ||
+                    part.state === "call"),
+              );
+              const imageToolError = message.parts
+                .map((part: any) =>
+                  part.type === "tool-generate_image" &&
+                  part.state === "output-available" &&
+                  part.output &&
+                  typeof part.output.error === "string"
+                    ? (part.output.error as string)
+                    : null,
+                )
+                .find((v): v is string => !!v);
               return (
                 <Message key={message.id} from={message.role}>
                   <MessageContent
@@ -494,6 +523,36 @@ function Chat({
                           </a>
                         ))}
                       </div>
+                    )}
+                    {generatingImage && generatedImages.length === 0 && !imageToolError && (
+                      <div className="mb-2 flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-3 text-sm text-muted-foreground">
+                        <ImageIcon className="size-4 shrink-0 text-primary" />
+                        <Shimmer>Generating image…</Shimmer>
+                      </div>
+                    )}
+                    {generatedImages.length > 0 && (
+                      <div className="mb-2 flex flex-wrap gap-2">
+                        {generatedImages.map((img, i) => (
+                          <a
+                            key={i}
+                            href={img.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block overflow-hidden rounded-lg border border-border bg-background"
+                          >
+                            <img
+                              src={img.url}
+                              alt={img.prompt}
+                              className="max-h-96 max-w-md object-contain"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {imageToolError && (
+                      <p className="mb-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                        {imageToolError}
+                      </p>
                     )}
                     {visibleText && (
                       <AssistantBody

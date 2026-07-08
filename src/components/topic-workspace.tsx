@@ -353,6 +353,9 @@ function Chat({
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lastRequestRef = useRef<{ text: string; files?: File[] } | null>(null);
+  const retryCountRef = useRef(0);
+  const inFlightRef = useRef(false);
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -362,27 +365,60 @@ function Chat({
           const { data } = await supabase.auth.getSession();
           const headers = new Headers(init?.headers);
           if (data.session) headers.set("Authorization", `Bearer ${data.session.access_token}`);
-          return fetch(input, { ...init, headers });
+          // Network timeout: abort if no response within 45s
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 45000);
+          const externalSignal = init?.signal;
+          if (externalSignal) {
+            if (externalSignal.aborted) controller.abort();
+            else externalSignal.addEventListener("abort", () => controller.abort());
+          }
+          try {
+            return await fetch(input, { ...init, headers, signal: controller.signal });
+          } finally {
+            clearTimeout(timeout);
+          }
         },
       }),
     [topicId],
   );
+  function friendlyError(message: string) {
+    if (message.includes("could not be saved") || message.includes("Could not save"))
+      return "This message wasn’t saved. Please retry before leaving or refreshing this topic.";
+    if (message.includes("402"))
+      return "AI credits are exhausted. Add credits in workspace billing to continue.";
+    if (message.includes("429"))
+      return "ThinkWise is receiving many requests. Please try again shortly.";
+    if (message.toLowerCase().includes("abort") || message.toLowerCase().includes("timeout"))
+      return "The connection timed out. Check your internet and try again.";
+    if (message.toLowerCase().includes("network") || message.toLowerCase().includes("fetch"))
+      return "Network error. Check your connection and try again.";
+    return "The response was interrupted. Your question is saved—press Retry to continue.";
+  }
   const { messages, sendMessage, status, stop } = useChat({
     id: topicId,
     messages: initialMessages,
     transport,
     onError: (cause) => {
-      const text =
-        cause.message.includes("could not be saved") || cause.message.includes("Could not save")
-          ? "This message wasn’t saved. Please retry before leaving or refreshing this topic."
-          : cause.message.includes("402")
-            ? "AI credits are exhausted. Add credits in workspace billing to continue."
-            : cause.message.includes("429")
-              ? "ThinkWise is receiving many requests. Please try again shortly."
-              : "The response was interrupted. Your question may not be saved—please try again before leaving.";
-      setError(text);
+      inFlightRef.current = false;
+      // Auto-retry once on transient failures (skip credit/rate-limit errors)
+      const msg = cause.message || "";
+      const isTransient = !msg.includes("402") && !msg.includes("429");
+      if (isTransient && retryCountRef.current < 1 && lastRequestRef.current) {
+        retryCountRef.current += 1;
+        const req = lastRequestRef.current;
+        setError("Reconnecting…");
+        setTimeout(() => {
+          void performSend(req.text, req.files, true);
+        }, 800);
+        return;
+      }
+      setError(friendlyError(msg));
     },
     onFinish: () => {
+      inFlightRef.current = false;
+      retryCountRef.current = 0;
+      lastRequestRef.current = null;
       onComplete();
       requestAnimationFrame(() => textareaRef.current?.focus());
     },
@@ -390,20 +426,42 @@ function Chat({
   useEffect(() => {
     textareaRef.current?.focus();
   }, []);
+  async function performSend(text: string, files: File[] | undefined, isRetry: boolean) {
+    if (inFlightRef.current && !isRetry) return;
+    inFlightRef.current = true;
+    if (!isRetry) {
+      retryCountRef.current = 0;
+      lastRequestRef.current = { text, files };
+    }
+    setError("");
+    let fileList: FileList | undefined;
+    if (files && files.length > 0) {
+      const dt = new DataTransfer();
+      files.forEach((f) => dt.items.add(f));
+      fileList = dt.files;
+    }
+    try {
+      await sendMessage({
+        text: text || "Please review the attached file(s) and begin a Socratic learning session.",
+        files: fileList,
+      });
+    } catch {
+      // onError handles user-facing state
+    }
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }
   async function submitText(text: string, files?: File[]) {
     const clean = text.trim();
     const hasFiles = !!files && files.length > 0;
     if ((!clean && !hasFiles) || status === "submitted" || status === "streaming") return;
-    setError("");
     setInput("");
-    let fileList: FileList | undefined;
-    if (hasFiles) {
-      const dt = new DataTransfer();
-      files!.forEach((f) => dt.items.add(f));
-      fileList = dt.files;
-    }
-    await sendMessage({ text: clean || "Please review the attached file(s) and begin a Socratic learning session.", files: fileList });
-    requestAnimationFrame(() => textareaRef.current?.focus());
+    await performSend(clean, hasFiles ? files : undefined, false);
+  }
+  function retryLast() {
+    const req = lastRequestRef.current;
+    if (!req || status === "submitted" || status === "streaming") return;
+    retryCountRef.current = 0;
+    void performSend(req.text, req.files, true);
   }
   return (
     <>

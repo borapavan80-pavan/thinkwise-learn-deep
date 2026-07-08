@@ -681,9 +681,20 @@ function Chat({
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background to-transparent px-4 pb-5 pt-12 md:left-72">
         <div className="pointer-events-auto mx-auto max-w-3xl">
           {error && (
-            <p className="mb-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
-            </p>
+            <div className="mb-2 flex items-center justify-between gap-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <span className="min-w-0 flex-1">{error}</span>
+              {lastRequestRef.current && status !== "submitted" && status !== "streaming" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 shrink-0 border-destructive/30 text-destructive hover:bg-destructive/10"
+                  onClick={retryLast}
+                >
+                  Retry
+                </Button>
+              )}
+            </div>
           )}
           <Composer
             input={input}

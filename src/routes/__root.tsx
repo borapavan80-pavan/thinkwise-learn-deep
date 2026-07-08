@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "An AI study coach that builds real understanding through explanations, analogies, and thoughtful questions.",
+          "An AI study coach that builds real understanding through clear explanations, analogies, and thoughtful questions.",
       },
       { name: "author", content: "ThinkWise AI" },
       { property: "og:title", content: "ThinkWise AI — Learn by Thinking" },

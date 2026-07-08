@@ -15,7 +15,7 @@ export const Route = createFileRoute("/")({
           "An AI study coach that builds real understanding through clear explanations, analogies, and thoughtful questions.",
       },
       { property: "og:title", content: "ThinkWise AI — Learn by Thinking" },
-      { property: "og:description", content: "Learn by thinking, not memorizing." },
+      { property: "og:description", content: "An AI study coach that builds real understanding through clear explanations, analogies, and thoughtful questions." },
     ],
   }),
   component: Index,

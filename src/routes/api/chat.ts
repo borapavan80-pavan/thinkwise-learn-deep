@@ -142,7 +142,7 @@ export const Route = createFileRoute("/api/chat")({
         });
 
         const result = streamText({
-          model: gateway("google/gemini-3-flash-preview"),
+          model: gateway("google/gemini-2.5-flash"),
           tools: { generate_image: generateImageTool },
           stopWhen: stepCountIs(4),
           system: `You are ThinkWise AI. Before answering, silently classify the student's intent and pick the matching style. Never mention the classification.

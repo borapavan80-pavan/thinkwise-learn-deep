@@ -249,7 +249,7 @@ export const generateQuiz = createServerFn({ method: "POST" })
       try {
         const gateway = createLovableAiGatewayProvider(aiKey);
         const { text } = await generateText({
-          model: gateway("google/gemini-3-flash-preview"),
+          model: gateway("google/gemini-2.5-flash"),
           system: `You are ThinkWise AI's quiz author. Create a fair quiz STRICTLY grounded in the student's learning transcript. Mix multiple choice (mcq), short reasoning (reasoning), and concept-check (concept) questions. Every question MUST have exactly 4 distinct plausible options and one unambiguous correct answer. Explanations must be 1–2 sentences, in simple language, and scientifically accurate. Never invent facts not implied by the transcript.
 
 Respond with ONLY valid JSON, no prose, no markdown, in this exact shape:

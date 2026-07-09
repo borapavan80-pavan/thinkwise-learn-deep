@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /learn/
+Disallow: /quiz
+
+Sitemap: https://thinkwise-learn-deep.lovable.app/sitemap.xml

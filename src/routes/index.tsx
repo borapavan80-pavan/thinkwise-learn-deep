@@ -8,15 +8,21 @@ import { useEffect } from "react";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ThinkWise AI — Learn by Thinking" },
+      { title: "ThinkWise AI — Your Socratic Study Coach" },
       {
         name: "description",
         content:
-          "An AI study coach that builds real understanding through clear explanations, analogies, and thoughtful questions.",
+          "ThinkWise AI teaches one concept at a time with analogies, layered explanations, and Socratic questions so you build real understanding — not just answers.",
       },
-      { property: "og:title", content: "ThinkWise AI — Learn by Thinking" },
-      { property: "og:description", content: "An AI study coach that builds real understanding through clear explanations, analogies, and thoughtful questions." },
+      { property: "og:title", content: "ThinkWise AI — Your Socratic Study Coach" },
+      {
+        property: "og:description",
+        content:
+          "Learn by thinking. ThinkWise AI guides you through concepts with analogies and Socratic questions that build lasting intuition.",
+      },
+      { property: "og:url", content: "https://thinkwise-learn-deep.lovable.app/" },
     ],
+    links: [{ rel: "canonical", href: "https://thinkwise-learn-deep.lovable.app/" }],
   }),
   component: Index,
 });
@@ -46,10 +52,19 @@ function Index() {
     };
   }, [navigate, topicsFn, createFn]);
   return (
-    <main className="grid min-h-screen place-items-center bg-background">
-      <div className="text-center">
+    <main className="grid min-h-screen place-items-center bg-background px-6">
+      <div className="max-w-xl text-center">
         <ThinkWiseMark className="mx-auto size-12" />
-        <p className="mt-5 font-serif text-2xl">Opening your thinking space…</p>
+        <h1 className="mt-6 font-serif text-4xl leading-tight">
+          ThinkWise AI — Your Socratic Study Coach
+        </h1>
+        <p className="mt-4 text-base leading-7 text-muted-foreground">
+          ThinkWise AI helps you learn by thinking. Every lesson uses analogies,
+          layered explanations, and one guiding question at a time so you build
+          real intuition — for maths, science, coding, and any concept you're
+          curious about.
+        </p>
+        <p className="mt-6 font-serif text-lg">Opening your thinking space…</p>
       </div>
     </main>
   );

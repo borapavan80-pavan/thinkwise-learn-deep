@@ -82,6 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "author", content: "ThinkWise AI" },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "ThinkWise AI" },
+      { name: "google-site-verification", content: "xA6gaJaJZr7I5hx7YH3W1IprhZ_PwCzMEmWI1xLGFhw" },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/f9ef0a54-cba1-41f9-89b4-3bdb49f6e918/id-preview-3b6b982d--07754770-da5c-4cfd-92d0-5d83eefe51a9.lovable.app-1783357209184.png" },
       { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/f9ef0a54-cba1-41f9-89b4-3bdb49f6e918/id-preview-3b6b982d--07754770-da5c-4cfd-92d0-5d83eefe51a9.lovable.app-1783357209184.png" },

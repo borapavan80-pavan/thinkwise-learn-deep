@@ -79,25 +79,37 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "ThinkWise AI — Learn by Thinking" },
-      {
-        name: "description",
-        content:
-          "An AI study coach that builds real understanding through clear explanations, analogies, and thoughtful questions.",
-      },
       { name: "author", content: "ThinkWise AI" },
-      { property: "og:title", content: "ThinkWise AI — Learn by Thinking" },
-      { property: "og:description", content: "An AI study coach that builds real understanding through clear explanations, analogies, and thoughtful questions." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { name: "twitter:title", content: "ThinkWise AI — Learn by Thinking" },
-      { name: "description", content: "An AI study coach that builds real understanding through clear explanations, analogies, and thoughtful questions." },
-      { name: "twitter:description", content: "An AI study coach that builds real understanding through clear explanations, analogies, and thoughtful questions." },
+      { property: "og:site_name", content: "ThinkWise AI" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/f9ef0a54-cba1-41f9-89b4-3bdb49f6e918/id-preview-3b6b982d--07754770-da5c-4cfd-92d0-5d83eefe51a9.lovable.app-1783357209184.png" },
       { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/f9ef0a54-cba1-41f9-89b4-3bdb49f6e918/id-preview-3b6b982d--07754770-da5c-4cfd-92d0-5d83eefe51a9.lovable.app-1783357209184.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Organization",
+              name: "ThinkWise AI",
+              url: "https://thinkwise-learn-deep.lovable.app",
+              logo: "https://thinkwise-learn-deep.lovable.app/favicon.svg",
+            },
+            {
+              "@type": "WebSite",
+              name: "ThinkWise AI",
+              url: "https://thinkwise-learn-deep.lovable.app",
+            },
+          ],
+        }),
+      },
     ],
   }),
   shellComponent: RootShell,

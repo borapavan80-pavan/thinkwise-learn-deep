@@ -6,7 +6,29 @@ import { supabase } from "@/integrations/supabase/client";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 
-export const Route = createFileRoute("/reset-password")({ component: ResetPasswordPage });
+export const Route = createFileRoute("/reset-password")({
+  head: () => ({
+    meta: [
+      { title: "Reset your password — ThinkWise AI" },
+      {
+        name: "description",
+        content:
+          "Request a secure recovery link or choose a new password for your ThinkWise AI account.",
+      },
+      { name: "robots", content: "noindex" },
+      { property: "og:title", content: "Reset your password — ThinkWise AI" },
+      {
+        property: "og:description",
+        content: "Securely recover access to your ThinkWise AI study coach account.",
+      },
+      { property: "og:url", content: "https://thinkwise-learn-deep.lovable.app/reset-password" },
+    ],
+    links: [
+      { rel: "canonical", href: "https://thinkwise-learn-deep.lovable.app/reset-password" },
+    ],
+  }),
+  component: ResetPasswordPage,
+});
 
 function ResetPasswordPage() {
   const navigate = useNavigate();

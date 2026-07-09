@@ -557,7 +557,7 @@ function Chat({
                           >
                             <img
                               src={part.url}
-                              alt={part.filename ?? "Uploaded image"}
+                              alt={part.filename ?? "User-provided study material"}
                               className="max-h-64 max-w-[16rem] object-contain sm:max-w-xs"
                             />
                           </a>

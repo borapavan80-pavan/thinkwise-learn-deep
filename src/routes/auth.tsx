@@ -24,7 +24,10 @@ export const Route = createFileRoute("/auth")({
       },
       { property: "og:title", content: "Sign in — ThinkWise AI" },
       { property: "og:description", content: "Your thoughtful AI study coach." },
+      { property: "og:url", content: "https://thinkwise-learn-deep.lovable.app/auth" },
+      { name: "robots", content: "noindex" },
     ],
+    links: [{ rel: "canonical", href: "https://thinkwise-learn-deep.lovable.app/auth" }],
   }),
   component: AuthPage,
 });

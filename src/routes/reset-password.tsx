@@ -21,10 +21,10 @@ export const Route = createFileRoute("/reset-password")({
         property: "og:description",
         content: "Securely recover access to your ThinkWise AI study coach account.",
       },
-      { property: "og:url", content: "https://thinkwise-learn-deep.lovable.app/reset-password" },
+      { property: "og:url", content: "https://pavan-ai.lovable.app/reset-password" },
     ],
     links: [
-      { rel: "canonical", href: "https://thinkwise-learn-deep.lovable.app/reset-password" },
+      { rel: "canonical", href: "https://pavan-ai.lovable.app/reset-password" },
     ],
   }),
   component: ResetPasswordPage,

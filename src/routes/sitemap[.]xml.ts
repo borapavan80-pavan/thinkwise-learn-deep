@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
-const BASE_URL = "https://thinkwise-learn-deep.lovable.app";
+const BASE_URL = "https://pavan-ai.lovable.app";
 
 interface SitemapEntry {
   path: string;

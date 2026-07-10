@@ -100,13 +100,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             {
               "@type": "Organization",
               name: "ThinkWise AI",
-              url: "https://thinkwise-learn-deep.lovable.app",
-              logo: "https://thinkwise-learn-deep.lovable.app/favicon.svg",
+              url: "https://pavan-ai.lovable.app",
+              logo: "https://pavan-ai.lovable.app/favicon.svg",
             },
             {
               "@type": "WebSite",
               name: "ThinkWise AI",
-              url: "https://thinkwise-learn-deep.lovable.app",
+              url: "https://pavan-ai.lovable.app",
             },
           ],
         }),

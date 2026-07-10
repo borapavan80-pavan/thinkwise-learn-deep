@@ -20,9 +20,9 @@ export const Route = createFileRoute("/")({
         content:
           "Learn by thinking. ThinkWise AI guides you through concepts with analogies and Socratic questions that build lasting intuition.",
       },
-      { property: "og:url", content: "https://thinkwise-learn-deep.lovable.app/" },
+      { property: "og:url", content: "https://pavan-ai.lovable.app/" },
     ],
-    links: [{ rel: "canonical", href: "https://thinkwise-learn-deep.lovable.app/" }],
+    links: [{ rel: "canonical", href: "https://pavan-ai.lovable.app/" }],
   }),
   component: Index,
 });

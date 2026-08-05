@@ -58,7 +58,21 @@ export const Route = createFileRoute("/api/generate-image")({
             headers: { "Content-Type": "application/json" },
           });
         }
-        const dataUrl = `data:image/png;base64,${image.b64}`;
+
+        // Store the image instead of inlining megabytes of base64 in the response/DB row.
+        const bytes = Uint8Array.from(atob(image.b64), (char) => char.charCodeAt(0));
+        const objectPath = `${userId}/${crypto.randomUUID()}.png`;
+        const { error: uploadError } = await db.storage
+          .from("generated-images")
+          .upload(objectPath, bytes, { contentType: "image/png", upsert: false });
+        if (uploadError) {
+          console.error("Failed to store generated image", uploadError.message);
+          return new Response(
+            JSON.stringify({ error: "Couldn’t save the generated image. Please try again." }),
+            { status: 502, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        const dataUrl = `/api/public/images/${objectPath}`;
 
 
         const userMessage = {

@@ -352,6 +352,7 @@ function Chat({
 }) {
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
+  const [imagePending, setImagePending] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lastRequestRef = useRef<{ text: string; files?: File[] } | null>(null);
   const retryCountRef = useRef(0);

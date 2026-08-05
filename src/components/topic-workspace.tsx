@@ -68,6 +68,12 @@ const starters = [
   "How does recursion work?",
 ];
 const learningCompletePattern = /<learning-complete>([\s\S]*?)<\/learning-complete>/i;
+const imageRequestPattern =
+  /\b(generate|create|draw|make|design|render|illustrate|sketch|paint|show me|give me)\b[^.?!]{0,60}\b(image|images|picture|pictures|photo|photos|drawing|illustration|artwork|poster|logo|wallpaper|painting|sketch|diagram picture|visual)\b/i;
+
+function isImageRequest(text: string) {
+  return imageRequestPattern.test(text);
+}
 
 function getMessageText(message: UIMessage) {
   return message.parts

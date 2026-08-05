@@ -450,11 +450,58 @@ function Chat({
     }
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
+  async function generateImage(prompt: string) {
+    if (imagePending || status === "submitted" || status === "streaming") return;
+    setError("");
+    setImagePending(true);
+    const optimisticId = `local-${Date.now()}`;
+    setMessages((current) => [
+      ...current,
+      { id: optimisticId, role: "user", parts: [{ type: "text", text: prompt }] } as UIMessage,
+    ]);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch("/api/generate-image", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ topicId, prompt }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        userMessage?: UIMessage;
+        assistantMessage?: UIMessage;
+        error?: string;
+      } | null;
+      if (!response.ok || !payload?.assistantMessage) {
+        throw new Error(payload?.error || "Image generation isn’t available right now.");
+      }
+      setMessages((current) => [
+        ...current.filter((message) => message.id !== optimisticId),
+        payload.userMessage as UIMessage,
+        payload.assistantMessage as UIMessage,
+      ]);
+      onComplete();
+    } catch (cause) {
+      setMessages((current) => current.filter((message) => message.id !== optimisticId));
+      setInput(prompt);
+      setError(cause instanceof Error ? cause.message : "Image generation failed. Please retry.");
+    } finally {
+      setImagePending(false);
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+  }
   async function submitText(text: string, files?: File[]) {
     const clean = text.trim();
     const hasFiles = !!files && files.length > 0;
-    if ((!clean && !hasFiles) || status === "submitted" || status === "streaming") return;
+    if ((!clean && !hasFiles) || status === "submitted" || status === "streaming" || imagePending)
+      return;
     setInput("");
+    if (!hasFiles && isImageRequest(clean)) {
+      await generateImage(clean);
+      return;
+    }
     await performSend(clean, hasFiles ? files : undefined, false);
   }
   function retryLast() {

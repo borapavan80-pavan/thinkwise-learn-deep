@@ -5,7 +5,7 @@ import {
 } from "@/lib/ai-gateway.server";
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, streamText, stepCountIs, tool, type UIMessage } from "ai";
+import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
 
@@ -92,59 +92,9 @@ export const Route = createFileRoute("/api/chat")({
         const initialRunId = getLovableAiGatewayRunId(request);
         const gateway = createLovableAiGatewayProvider(aiKey, initialRunId);
 
-        const generateImageTool = tool({
-          description:
-            "Generate an image from a text prompt. Use this whenever the student asks to create, draw, generate, illustrate, or visualize an image. Do not describe the image in words instead of calling this tool.",
-          inputSchema: z.object({
-            prompt: z
-              .string()
-              .min(1)
-              .max(2000)
-              .describe("A vivid, detailed English description of the image to generate."),
-          }),
-          execute: async ({ prompt }) => {
-            try {
-              const res = await fetch(
-                "https://ai.gateway.lovable.dev/v1/images/generations",
-                {
-                  method: "POST",
-                  headers: {
-                    Authorization: `Bearer ${aiKey}`,
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify({
-                    model: "google/gemini-3.1-flash-image",
-                    messages: [{ role: "user", content: prompt }],
-                    modalities: ["image", "text"],
-                  }),
-                },
-              );
-              if (!res.ok) {
-                const text = await res.text().catch(() => "");
-                return {
-                  error:
-                    res.status === 402
-                      ? "Image generation is temporarily unavailable (AI credits exhausted)."
-                      : res.status === 429
-                        ? "Image generation is rate-limited right now. Please try again shortly."
-                        : `Image generation failed (${res.status}). ${text.slice(0, 200)}`,
-                };
-              }
-              const json = (await res.json()) as { data?: Array<{ b64_json?: string }> };
-              const b64 = json.data?.[0]?.b64_json;
-              if (!b64) return { error: "The image service returned no image." };
-              return { image: `data:image/png;base64,${b64}`, prompt };
-            } catch (cause) {
-              console.error("Image generation failed", cause);
-              return { error: "Image generation is not available right now." };
-            }
-          },
-        });
-
         const result = streamText({
           model: gateway("google/gemini-2.5-flash"),
-          tools: { generate_image: generateImageTool },
-          stopWhen: stepCountIs(4),
+
           system: `You are ThinkWise AI. Before answering, silently classify the student's intent and pick the matching style. Never mention the classification.
 
 Intent → Style:
@@ -152,7 +102,7 @@ Intent → Style:
 2. Factual Question (who/what/which/when/where, news, sports, birthdays, weather, capitals, definitions, quick lookups): answer DIRECTLY and accurately in 1-3 sentences. Do NOT ask guiding questions.
 3. Math Problem: solve step by step, show the working, then the final answer.
 4. Coding Question: explain clearly with a short code example in a fenced block.
-5. Image Generation (student asks to create/draw/generate/illustrate/make/show an image, picture, drawing, photo, illustration, or visual): CALL the "generate_image" tool with a vivid English prompt. Do NOT use the Socratic Method. Do NOT describe the image in text instead of calling the tool. Do NOT reveal tool names, JSON, or internal details. After the tool returns, add a single short caption (max one sentence). If the tool returns an error, say plainly that image generation isn't available right now — never expose technical details.
+5. Image Generation: image requests are handled by a separate image service before they reach you, so you will not receive them. If one does reach you, reply in one short sentence that the image is being created — never describe internal details.
 6. Uploaded Image / PDF: analyze it directly, then respond in the style matching the student's question (Socratic only if they're learning from it).
 7. General Conversation / small talk: reply naturally and briefly.
 

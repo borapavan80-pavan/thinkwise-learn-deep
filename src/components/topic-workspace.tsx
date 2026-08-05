@@ -68,6 +68,12 @@ const starters = [
   "How does recursion work?",
 ];
 const learningCompletePattern = /<learning-complete>([\s\S]*?)<\/learning-complete>/i;
+const imageRequestPattern =
+  /\b(generate|create|draw|make|design|render|illustrate|sketch|paint|show me|give me)\b[^.?!]{0,60}\b(image|images|picture|pictures|photo|photos|drawing|illustration|artwork|poster|logo|wallpaper|painting|sketch|diagram picture|visual)\b/i;
+
+function isImageRequest(text: string) {
+  return imageRequestPattern.test(text);
+}
 
 function getMessageText(message: UIMessage) {
   return message.parts
@@ -352,6 +358,7 @@ function Chat({
 }) {
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
+  const [imagePending, setImagePending] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lastRequestRef = useRef<{ text: string; files?: File[] } | null>(null);
   const retryCountRef = useRef(0);
@@ -395,7 +402,7 @@ function Chat({
       return "Network error. Check your connection and try again.";
     return "The response was interrupted. Your question is saved—press Retry to continue.";
   }
-  const { messages, sendMessage, status, stop } = useChat({
+  const { messages, sendMessage, setMessages, status, stop } = useChat({
     id: topicId,
     messages: initialMessages,
     transport,
@@ -450,11 +457,58 @@ function Chat({
     }
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
+  async function generateImage(prompt: string) {
+    if (imagePending || status === "submitted" || status === "streaming") return;
+    setError("");
+    setImagePending(true);
+    const optimisticId = `local-${Date.now()}`;
+    setMessages((current) => [
+      ...current,
+      { id: optimisticId, role: "user", parts: [{ type: "text", text: prompt }] } as UIMessage,
+    ]);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch("/api/generate-image", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ topicId, prompt }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        userMessage?: UIMessage;
+        assistantMessage?: UIMessage;
+        error?: string;
+      } | null;
+      if (!response.ok || !payload?.assistantMessage) {
+        throw new Error(payload?.error || "Image generation isn’t available right now.");
+      }
+      setMessages((current) => [
+        ...current.filter((message) => message.id !== optimisticId),
+        payload.userMessage as UIMessage,
+        payload.assistantMessage as UIMessage,
+      ]);
+      onComplete();
+    } catch (cause) {
+      setMessages((current) => current.filter((message) => message.id !== optimisticId));
+      setInput(prompt);
+      setError(cause instanceof Error ? cause.message : "Image generation failed. Please retry.");
+    } finally {
+      setImagePending(false);
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+  }
   async function submitText(text: string, files?: File[]) {
     const clean = text.trim();
     const hasFiles = !!files && files.length > 0;
-    if ((!clean && !hasFiles) || status === "submitted" || status === "streaming") return;
+    if ((!clean && !hasFiles) || status === "submitted" || status === "streaming" || imagePending)
+      return;
     setInput("");
+    if (!hasFiles && isImageRequest(clean)) {
+      await generateImage(clean);
+      return;
+    }
     await performSend(clean, hasFiles ? files : undefined, false);
   }
   function retryLast() {
@@ -668,6 +722,16 @@ function Chat({
               );
             })
           )}
+          {imagePending && (
+            <Message from="assistant">
+              <MessageContent>
+                <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-3 text-sm text-muted-foreground">
+                  <ImageIcon className="size-4 shrink-0 text-primary" />
+                  <Shimmer>Creating your image…</Shimmer>
+                </div>
+              </MessageContent>
+            </Message>
+          )}
           {status === "submitted" && (
             <Message from="assistant">
               <MessageContent>
@@ -700,7 +764,7 @@ function Chat({
             input={input}
             setInput={setInput}
             textareaRef={textareaRef}
-            status={status}
+            status={imagePending ? "submitted" : status}
             stop={stop}
             onSubmit={submitText}
           />

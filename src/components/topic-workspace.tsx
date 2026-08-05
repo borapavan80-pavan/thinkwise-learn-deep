@@ -764,7 +764,7 @@ function Chat({
             input={input}
             setInput={setInput}
             textareaRef={textareaRef}
-            status={status}
+            status={imagePending ? "submitted" : status}
             stop={stop}
             onSubmit={submitText}
           />

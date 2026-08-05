@@ -92,59 +92,9 @@ export const Route = createFileRoute("/api/chat")({
         const initialRunId = getLovableAiGatewayRunId(request);
         const gateway = createLovableAiGatewayProvider(aiKey, initialRunId);
 
-        const generateImageTool = tool({
-          description:
-            "Generate an image from a text prompt. Use this whenever the student asks to create, draw, generate, illustrate, or visualize an image. Do not describe the image in words instead of calling this tool.",
-          inputSchema: z.object({
-            prompt: z
-              .string()
-              .min(1)
-              .max(2000)
-              .describe("A vivid, detailed English description of the image to generate."),
-          }),
-          execute: async ({ prompt }) => {
-            try {
-              const res = await fetch(
-                "https://ai.gateway.lovable.dev/v1/images/generations",
-                {
-                  method: "POST",
-                  headers: {
-                    Authorization: `Bearer ${aiKey}`,
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify({
-                    model: "google/gemini-3.1-flash-image",
-                    messages: [{ role: "user", content: prompt }],
-                    modalities: ["image", "text"],
-                  }),
-                },
-              );
-              if (!res.ok) {
-                const text = await res.text().catch(() => "");
-                return {
-                  error:
-                    res.status === 402
-                      ? "Image generation is temporarily unavailable (AI credits exhausted)."
-                      : res.status === 429
-                        ? "Image generation is rate-limited right now. Please try again shortly."
-                        : `Image generation failed (${res.status}). ${text.slice(0, 200)}`,
-                };
-              }
-              const json = (await res.json()) as { data?: Array<{ b64_json?: string }> };
-              const b64 = json.data?.[0]?.b64_json;
-              if (!b64) return { error: "The image service returned no image." };
-              return { image: `data:image/png;base64,${b64}`, prompt };
-            } catch (cause) {
-              console.error("Image generation failed", cause);
-              return { error: "Image generation is not available right now." };
-            }
-          },
-        });
-
         const result = streamText({
           model: gateway("google/gemini-2.5-flash"),
-          tools: { generate_image: generateImageTool },
-          stopWhen: stepCountIs(4),
+
           system: `You are ThinkWise AI. Before answering, silently classify the student's intent and pick the matching style. Never mention the classification.
 
 Intent → Style:

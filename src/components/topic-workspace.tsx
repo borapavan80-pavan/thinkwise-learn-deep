@@ -395,7 +395,7 @@ function Chat({
       return "Network error. Check your connection and try again.";
     return "The response was interrupted. Your question is saved—press Retry to continue.";
   }
-  const { messages, sendMessage, status, stop } = useChat({
+  const { messages, sendMessage, setMessages, status, stop } = useChat({
     id: topicId,
     messages: initialMessages,
     transport,

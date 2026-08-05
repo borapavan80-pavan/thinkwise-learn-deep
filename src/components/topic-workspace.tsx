@@ -722,6 +722,16 @@ function Chat({
               );
             })
           )}
+          {imagePending && (
+            <Message from="assistant">
+              <MessageContent>
+                <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-3 text-sm text-muted-foreground">
+                  <ImageIcon className="size-4 shrink-0 text-primary" />
+                  <Shimmer>Creating your image…</Shimmer>
+                </div>
+              </MessageContent>
+            </Message>
+          )}
           {status === "submitted" && (
             <Message from="assistant">
               <MessageContent>

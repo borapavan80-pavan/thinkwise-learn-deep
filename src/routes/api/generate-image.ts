@@ -50,43 +50,16 @@ export const Route = createFileRoute("/api/generate-image")({
         if (topicError || !topic)
           return new Response(JSON.stringify({ error: "Topic not found" }), { status: 404 });
 
-        let dataUrl: string;
-        try {
-          const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${aiKey}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              model: "google/gemini-3.1-flash-image",
-              messages: [{ role: "user", content: parsed.data.prompt }],
-              modalities: ["image", "text"],
-            }),
+        const { generateImageB64 } = await import("@/lib/image-generation.server");
+        const image = await generateImageB64(aiKey, parsed.data.prompt);
+        if (!image.ok) {
+          return new Response(JSON.stringify({ error: image.message }), {
+            status: 502,
+            headers: { "Content-Type": "application/json" },
           });
-          if (!res.ok) {
-            const detail = await res.text().catch(() => "");
-            console.error("Image generation upstream failed", res.status, detail.slice(0, 300));
-            const message =
-              res.status === 402
-                ? "Image generation is temporarily unavailable (AI credits exhausted)."
-                : res.status === 429
-                  ? "Image generation is busy right now. Please try again in a moment."
-                  : "Image generation isn’t available right now. Please try again.";
-            return new Response(JSON.stringify({ error: message }), { status: 502 });
-          }
-          const json = (await res.json()) as { data?: Array<{ b64_json?: string }> };
-          const b64 = json.data?.[0]?.b64_json;
-          if (!b64)
-            return new Response(
-              JSON.stringify({ error: "The image service returned no image. Please try again." }),
-              { status: 502 },
-            );
-          dataUrl = `data:image/png;base64,${b64}`;
-        } catch (cause) {
-          console.error("Image generation request failed", cause);
-          return new Response(
-            JSON.stringify({ error: "Image generation isn’t available right now." }),
-            { status: 502 },
-          );
         }
+        const dataUrl = `data:image/png;base64,${image.b64}`;
+
 
         const userMessage = {
           id: makeId(),

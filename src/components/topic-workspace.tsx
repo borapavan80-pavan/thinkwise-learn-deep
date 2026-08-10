@@ -75,11 +75,27 @@ function isImageRequest(text: string) {
   return imageRequestPattern.test(text);
 }
 
+function getParts(message: UIMessage): any[] {
+  return Array.isArray(message?.parts) ? (message.parts as any[]) : [];
+}
+
 function getMessageText(message: UIMessage) {
-  return message.parts
-    .filter((part) => part.type === "text")
-    .map((part) => part.text)
+  return getParts(message)
+    .filter((part) => part?.type === "text" && typeof part.text === "string")
+    .map((part) => part.text as string)
     .join("");
+}
+
+// Guards against duplicate React keys (and dropped nodes) when optimistic,
+// streamed, and server-persisted messages overlap.
+function dedupeById(list: UIMessage[]): UIMessage[] {
+  const seen = new Set<string>();
+  return (Array.isArray(list) ? list : []).filter((message) => {
+    const id = message?.id;
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 }
 
 export function TopicWorkspace({ slug }: { slug: string }) {

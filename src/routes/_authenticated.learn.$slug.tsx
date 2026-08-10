@@ -19,5 +19,9 @@ export const Route = createFileRoute("/_authenticated/learn/$slug")({
 
 function LearnTopicPage() {
   const { slug } = Route.useParams();
-  return <TopicWorkspace slug={slug} />;
+  return (
+    <ErrorBoundary label="topic-workspace">
+      <TopicWorkspace key={slug} slug={slug} />
+    </ErrorBoundary>
+  );
 }

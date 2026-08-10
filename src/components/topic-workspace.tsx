@@ -497,16 +497,21 @@ function Chat({
         assistantMessage?: UIMessage;
         error?: string;
       } | null;
-      if (!response.ok || !payload?.assistantMessage) {
+      const isRenderable = (m?: UIMessage) =>
+        !!m && typeof m.id === "string" && Array.isArray(m.parts);
+      if (!response.ok || !isRenderable(payload?.assistantMessage)) {
         throw new Error(payload?.error || "Image generation isn’t available right now.");
       }
-      setMessages((current) => [
-        ...current.filter((message) => message.id !== optimisticId),
-        payload.userMessage as UIMessage,
-        payload.assistantMessage as UIMessage,
-      ]);
+      setMessages((current) =>
+        dedupeById([
+          ...current.filter((message) => message.id !== optimisticId),
+          ...(isRenderable(payload?.userMessage) ? [payload!.userMessage as UIMessage] : []),
+          payload!.assistantMessage as UIMessage,
+        ]),
+      );
       onComplete();
     } catch (cause) {
+      console.error("Image generation failed", cause);
       setMessages((current) => current.filter((message) => message.id !== optimisticId));
       setInput(prompt);
       setError(cause instanceof Error ? cause.message : "Image generation failed. Please retry.");

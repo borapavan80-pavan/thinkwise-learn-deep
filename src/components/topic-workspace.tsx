@@ -567,20 +567,23 @@ function Chat({
               </div>
             </div>
           ) : (
-            messages.map((message) => {
+            dedupeById(messages).map((message) => {
+              const parts = getParts(message);
               const text = getMessageText(message);
               const application = text.match(learningCompletePattern)?.[1]?.trim();
               const visibleText = text.replace(learningCompletePattern, "").trim();
-              const fileParts = message.parts.filter(
+              const fileParts = parts.filter(
                 (part: any) =>
-                  part.type === "file" && typeof part.mediaType === "string",
+                  part?.type === "file" &&
+                  typeof part.mediaType === "string" &&
+                  typeof part.url === "string",
               ) as Array<{ type: "file"; mediaType: string; url: string; filename?: string }>;
               const imageParts = fileParts.filter((p) => p.mediaType.startsWith("image/"));
               const pdfParts = fileParts.filter((p) => p.mediaType === "application/pdf");
-              const generatedImages = message.parts
+              const generatedImages = parts
                 .filter(
                   (part: any) =>
-                    part.type === "tool-generate_image" &&
+                    part?.type === "tool-generate_image" &&
                     part.state === "output-available" &&
                     part.output &&
                     typeof part.output.image === "string",
@@ -589,16 +592,16 @@ function Chat({
                   url: part.output.image as string,
                   prompt: (part.output.prompt as string | undefined) ?? "Generated image",
                 }));
-              const generatingImage = message.parts.some(
+              const generatingImage = parts.some(
                 (part: any) =>
-                  part.type === "tool-generate_image" &&
+                  part?.type === "tool-generate_image" &&
                   (part.state === "input-streaming" ||
                     part.state === "input-available" ||
                     part.state === "call"),
               );
-              const imageToolError = message.parts
+              const imageToolError = parts
                 .map((part: any) =>
-                  part.type === "tool-generate_image" &&
+                  part?.type === "tool-generate_image" &&
                   part.state === "output-available" &&
                   part.output &&
                   typeof part.output.error === "string"

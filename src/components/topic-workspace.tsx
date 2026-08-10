@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "@/components/error-boundary";
 import {
   Conversation,
   ConversationContent,
@@ -75,11 +76,27 @@ function isImageRequest(text: string) {
   return imageRequestPattern.test(text);
 }
 
+function getParts(message: UIMessage): any[] {
+  return Array.isArray(message?.parts) ? (message.parts as any[]) : [];
+}
+
 function getMessageText(message: UIMessage) {
-  return message.parts
-    .filter((part) => part.type === "text")
-    .map((part) => part.text)
+  return getParts(message)
+    .filter((part) => part?.type === "text" && typeof part.text === "string")
+    .map((part) => part.text as string)
     .join("");
+}
+
+// Guards against duplicate React keys (and dropped nodes) when optimistic,
+// streamed, and server-persisted messages overlap.
+function dedupeById(list: UIMessage[]): UIMessage[] {
+  const seen = new Set<string>();
+  return (Array.isArray(list) ? list : []).filter((message) => {
+    const id = message?.id;
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 }
 
 export function TopicWorkspace({ slug }: { slug: string }) {
@@ -481,16 +498,21 @@ function Chat({
         assistantMessage?: UIMessage;
         error?: string;
       } | null;
-      if (!response.ok || !payload?.assistantMessage) {
+      const isRenderable = (m?: UIMessage) =>
+        !!m && typeof m.id === "string" && Array.isArray(m.parts);
+      if (!response.ok || !isRenderable(payload?.assistantMessage)) {
         throw new Error(payload?.error || "Image generation isn’t available right now.");
       }
-      setMessages((current) => [
-        ...current.filter((message) => message.id !== optimisticId),
-        payload.userMessage as UIMessage,
-        payload.assistantMessage as UIMessage,
-      ]);
+      setMessages((current) =>
+        dedupeById([
+          ...current.filter((message) => message.id !== optimisticId),
+          ...(isRenderable(payload?.userMessage) ? [payload!.userMessage as UIMessage] : []),
+          payload!.assistantMessage as UIMessage,
+        ]),
+      );
       onComplete();
     } catch (cause) {
+      console.error("Image generation failed", cause);
       setMessages((current) => current.filter((message) => message.id !== optimisticId));
       setInput(prompt);
       setError(cause instanceof Error ? cause.message : "Image generation failed. Please retry.");
@@ -521,6 +543,22 @@ function Chat({
     <>
       <Conversation className="mx-auto w-full max-w-4xl">
         <ConversationContent className="mx-auto w-full max-w-3xl gap-7 px-5 pb-36 pt-10 md:px-8">
+          <ErrorBoundary
+            label="chat-messages"
+            fallback={(reset) => (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-sm">
+                <p className="font-medium text-foreground">
+                  This conversation couldn’t be displayed.
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Your messages are saved. Reload the transcript to continue.
+                </p>
+                <Button type="button" size="sm" className="mt-3" onClick={reset}>
+                  Reload conversation
+                </Button>
+              </div>
+            )}
+          >
           {messages.length === 0 ? (
             <div className="flex min-h-[55vh] flex-col justify-center">
               <div className="mb-7 flex items-center gap-3">
@@ -551,20 +589,23 @@ function Chat({
               </div>
             </div>
           ) : (
-            messages.map((message) => {
+            dedupeById(messages).map((message) => {
+              const parts = getParts(message);
               const text = getMessageText(message);
               const application = text.match(learningCompletePattern)?.[1]?.trim();
               const visibleText = text.replace(learningCompletePattern, "").trim();
-              const fileParts = message.parts.filter(
+              const fileParts = parts.filter(
                 (part: any) =>
-                  part.type === "file" && typeof part.mediaType === "string",
+                  part?.type === "file" &&
+                  typeof part.mediaType === "string" &&
+                  typeof part.url === "string",
               ) as Array<{ type: "file"; mediaType: string; url: string; filename?: string }>;
               const imageParts = fileParts.filter((p) => p.mediaType.startsWith("image/"));
               const pdfParts = fileParts.filter((p) => p.mediaType === "application/pdf");
-              const generatedImages = message.parts
+              const generatedImages = parts
                 .filter(
                   (part: any) =>
-                    part.type === "tool-generate_image" &&
+                    part?.type === "tool-generate_image" &&
                     part.state === "output-available" &&
                     part.output &&
                     typeof part.output.image === "string",
@@ -573,16 +614,16 @@ function Chat({
                   url: part.output.image as string,
                   prompt: (part.output.prompt as string | undefined) ?? "Generated image",
                 }));
-              const generatingImage = message.parts.some(
+              const generatingImage = parts.some(
                 (part: any) =>
-                  part.type === "tool-generate_image" &&
+                  part?.type === "tool-generate_image" &&
                   (part.state === "input-streaming" ||
                     part.state === "input-available" ||
                     part.state === "call"),
               );
-              const imageToolError = message.parts
+              const imageToolError = parts
                 .map((part: any) =>
-                  part.type === "tool-generate_image" &&
+                  part?.type === "tool-generate_image" &&
                   part.state === "output-available" &&
                   part.output &&
                   typeof part.output.error === "string"
@@ -739,6 +780,7 @@ function Chat({
               </MessageContent>
             </Message>
           )}
+          </ErrorBoundary>
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>

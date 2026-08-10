@@ -542,6 +542,22 @@ function Chat({
     <>
       <Conversation className="mx-auto w-full max-w-4xl">
         <ConversationContent className="mx-auto w-full max-w-3xl gap-7 px-5 pb-36 pt-10 md:px-8">
+          <ErrorBoundary
+            label="chat-messages"
+            fallback={(reset) => (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-sm">
+                <p className="font-medium text-foreground">
+                  This conversation couldn’t be displayed.
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Your messages are saved. Reload the transcript to continue.
+                </p>
+                <Button type="button" size="sm" className="mt-3" onClick={reset}>
+                  Reload conversation
+                </Button>
+              </div>
+            )}
+          >
           {messages.length === 0 ? (
             <div className="flex min-h-[55vh] flex-col justify-center">
               <div className="mb-7 flex items-center gap-3">

@@ -779,6 +779,7 @@ function Chat({
               </MessageContent>
             </Message>
           )}
+          </ErrorBoundary>
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>

@@ -14,7 +14,7 @@ function safeNext(input: unknown): string {
 }
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (s: Record<string, unknown>) => ({ next: safeNext(s.next) }),
+  validateSearch: (s: Record<string, unknown>): { next?: string } => ({ next: safeNext(s.next) }),
   head: () => ({
     meta: [
       { title: "Sign in — ThinkWise AI" },

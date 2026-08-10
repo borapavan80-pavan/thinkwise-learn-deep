@@ -124,6 +124,25 @@ export function TopicWorkspace({ slug }: { slug: string }) {
       .then(([topicList, detail]) => {
         if (!active) return;
         setTopics(topicList);
+        if (!detail.topic) {
+          // Slug no longer exists (deleted or renamed) — recover instead of crashing.
+          const fallback = topicList[0];
+          if (fallback) {
+            navigate({ to: "/learn/$slug", params: { slug: fallback.slug }, replace: true });
+          } else {
+            createFn({ data: { title: "New topic" } })
+              .then((created) =>
+                navigate({ to: "/learn/$slug", params: { slug: created.slug }, replace: true }),
+              )
+              .catch(() => {
+                if (active) {
+                  setError("Could not open this topic.");
+                  setLoading(false);
+                }
+              });
+          }
+          return;
+        }
         setTopic(detail.topic);
         setInitialMessages(detail.messages as unknown as UIMessage[]);
         setLoading(false);

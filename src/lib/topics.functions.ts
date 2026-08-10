@@ -163,7 +163,9 @@ export const getTopicBySlug = createServerFn({ method: "POST" })
       .select("id,slug,title")
       .eq("slug", data.slug)
       .maybeSingle();
-    if (topicError || !topic) throw new Error("Topic not found.");
+    if (topicError) throw new Error("Could not load this conversation.");
+    // Missing/renamed slug is a normal state, not a crash — let the client recover.
+    if (!topic) return { topic: null, messages: [] };
     const { data: rows, error } = await context.supabase
       .from("messages")
       .select("content")

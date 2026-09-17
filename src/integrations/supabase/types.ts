@@ -154,7 +154,12 @@ export type Database = {
     Functions: {
       _slugify: { Args: { input: string }; Returns: string }
       consume_ai_quota: {
-        Args: { _daily_limit: number; _kind: string; _min_interval_ms: number }
+        Args: {
+          _daily_limit: number
+          _kind: string
+          _min_interval_ms: number
+          _user_id: string
+        }
         Returns: Json
       }
     }

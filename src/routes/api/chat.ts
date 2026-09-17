@@ -3,6 +3,12 @@ import {
   getLovableAiGatewayRunId,
   withLovableAiGatewayRunIdHeader,
 } from "@/lib/ai-gateway.server";
+import { consumeAiQuota, quotaResponse } from "@/lib/ai-quota.server";
+import {
+  attachmentDataUrl,
+  attachmentOwner,
+  attachmentPathFromUrl,
+} from "@/lib/attachments.server";
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
@@ -15,6 +21,51 @@ const BodySchema = z.object({
 });
 
 const assistantSaveError = "ASSISTANT_MESSAGE_SAVE_FAILED";
+
+/** Keep the upstream context bounded and never resend attachment bytes for old turns. */
+const HISTORY_WINDOW = 24;
+
+async function prepareModelMessages(
+  messages: UIMessage[],
+  userId: string,
+): Promise<UIMessage[]> {
+  const recent = messages.slice(-HISTORY_WINDOW);
+  const lastIndex = recent.length - 1;
+  return Promise.all(
+    recent.map(async (message, index) => {
+      const parts = Array.isArray(message.parts) ? message.parts : [];
+      if (!parts.some((part) => (part as { type?: string })?.type === "file")) return message;
+      const nextParts = await Promise.all(
+        parts.map(async (part) => {
+          const filePart = part as {
+            type?: string;
+            mediaType?: string;
+            url?: string;
+            filename?: string;
+          };
+          if (filePart.type !== "file") return part;
+          const path = attachmentPathFromUrl(filePart.url);
+          // Only the newest turn's attachment is hydrated into bytes for the model.
+          if (!path || index !== lastIndex || attachmentOwner(path) !== userId) {
+            return {
+              type: "text" as const,
+              text: `[Previously shared file: ${filePart.filename ?? "attachment"}]`,
+            };
+          }
+          const dataUrl = await attachmentDataUrl(path, filePart.mediaType ?? "application/pdf");
+          if (!dataUrl)
+            return {
+              type: "text" as const,
+              text: `[Attachment ${filePart.filename ?? ""} could not be read]`,
+            };
+          return { ...filePart, url: dataUrl };
+        }),
+      );
+      return { ...message, parts: nextParts } as UIMessage;
+    }),
+  );
+}
+
 
 export const Route = createFileRoute("/api/chat")({
   server: {

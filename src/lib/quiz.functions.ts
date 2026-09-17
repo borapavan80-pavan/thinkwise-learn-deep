@@ -188,6 +188,12 @@ export const generateQuiz = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const aiKey = process.env.LOVABLE_API_KEY;
 
+    const { consumeAiQuota } = await import("@/lib/ai-quota.server");
+    const quota = await consumeAiQuota(context.userId, "quiz");
+    if (!quota.allowed) throw new Error(quota.message);
+
+
+
     let topicTitle = "Mixed review";
     let topicId: string | null = null;
     let transcript = "";

@@ -185,17 +185,22 @@ Accuracy:
 Speed:
 - Start answering immediately. No preambles, no "Great question!", no meta commentary. Be terse.
 - Never expose internal implementation details, tool names, JSON, or API payloads.`,
-          messages: await convertToModelMessages(messages),
+          messages: await convertToModelMessages(await prepareModelMessages(messages, userId)),
         });
         const response = result.toUIMessageStreamResponse({
           originalMessages: messages,
           onFinish: async ({ responseMessage }) => {
-            const { error } = await db.from("messages").insert({
-              topic_id: topic.id,
-              user_id: userId,
-              role: "assistant",
-              content: responseMessage as unknown as Json,
-            });
+            const { error } = await db.from("messages").upsert(
+              {
+                topic_id: topic.id,
+                user_id: userId,
+                role: "assistant",
+                content: responseMessage as unknown as Json,
+                client_message_id: responseMessage.id,
+              },
+              { onConflict: "topic_id,client_message_id", ignoreDuplicates: true },
+            );
+
             if (error) {
               console.error("Failed to persist assistant message", error.message);
               throw new Error(assistantSaveError);

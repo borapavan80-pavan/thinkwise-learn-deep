@@ -98,16 +98,25 @@ export const Route = createFileRoute("/api/chat")({
           .single();
         if (topicError || !topic) return new Response("Topic not found", { status: 404 });
 
+        const quota = await consumeAiQuota(userId, "chat");
+        if (!quota.allowed) return quotaResponse(quota);
+
         const messages = parsed.data.messages as UIMessage[];
         const latest = messages.at(-1);
         if (latest?.role === "user") {
-          const { error } = await db.from("messages").insert({
-            topic_id: topic.id,
-            user_id: userId,
-            role: "user",
-            content: latest as unknown as Json,
-          });
+          // Idempotent: a retry of the same client message never inserts twice.
+          const { error } = await db.from("messages").upsert(
+            {
+              topic_id: topic.id,
+              user_id: userId,
+              role: "user",
+              content: latest as unknown as Json,
+              client_message_id: latest.id,
+            },
+            { onConflict: "topic_id,client_message_id", ignoreDuplicates: true },
+          );
           if (error) return new Response("Could not save your message", { status: 500 });
+
           if (topic.title === "New topic") {
             const text = latest.parts
               .filter((part) => part.type === "text")

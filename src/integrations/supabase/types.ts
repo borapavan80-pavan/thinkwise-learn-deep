@@ -14,8 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_usage: {
+        Row: {
+          count: number
+          kind: string
+          last_request_at: string
+          usage_date: string
+          user_id: string
+        }
+        Insert: {
+          count?: number
+          kind: string
+          last_request_at?: string
+          usage_date?: string
+          user_id: string
+        }
+        Update: {
+          count?: number
+          kind?: string
+          last_request_at?: string
+          usage_date?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
+          client_message_id: string | null
           content: Json
           created_at: string
           id: string
@@ -24,6 +49,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          client_message_id?: string | null
           content: Json
           created_at?: string
           id?: string
@@ -32,6 +58,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          client_message_id?: string | null
           content?: Json
           created_at?: string
           id?: string
@@ -126,6 +153,10 @@ export type Database = {
     }
     Functions: {
       _slugify: { Args: { input: string }; Returns: string }
+      consume_ai_quota: {
+        Args: { _daily_limit: number; _kind: string; _min_interval_ms: number }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

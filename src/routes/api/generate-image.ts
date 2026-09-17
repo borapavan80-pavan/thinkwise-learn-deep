@@ -50,7 +50,12 @@ export const Route = createFileRoute("/api/generate-image")({
         if (topicError || !topic)
           return new Response(JSON.stringify({ error: "Topic not found" }), { status: 404 });
 
+        const { consumeAiQuota, quotaResponse } = await import("@/lib/ai-quota.server");
+        const quota = await consumeAiQuota(userId, "image");
+        if (!quota.allowed) return quotaResponse(quota, true);
+
         const { generateImageB64 } = await import("@/lib/image-generation.server");
+
         const image = await generateImageB64(aiKey, parsed.data.prompt);
         if (!image.ok) {
           return new Response(JSON.stringify({ error: image.message }), {

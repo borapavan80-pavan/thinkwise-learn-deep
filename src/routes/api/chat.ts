@@ -3,6 +3,12 @@ import {
   getLovableAiGatewayRunId,
   withLovableAiGatewayRunIdHeader,
 } from "@/lib/ai-gateway.server";
+import { consumeAiQuota, quotaResponse } from "@/lib/ai-quota.server";
+import {
+  attachmentDataUrl,
+  attachmentOwner,
+  attachmentPathFromUrl,
+} from "@/lib/attachments.server";
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
@@ -15,6 +21,51 @@ const BodySchema = z.object({
 });
 
 const assistantSaveError = "ASSISTANT_MESSAGE_SAVE_FAILED";
+
+/** Keep the upstream context bounded and never resend attachment bytes for old turns. */
+const HISTORY_WINDOW = 24;
+
+async function prepareModelMessages(
+  messages: UIMessage[],
+  userId: string,
+): Promise<UIMessage[]> {
+  const recent = messages.slice(-HISTORY_WINDOW);
+  const lastIndex = recent.length - 1;
+  return Promise.all(
+    recent.map(async (message, index) => {
+      const parts = Array.isArray(message.parts) ? message.parts : [];
+      if (!parts.some((part) => (part as { type?: string })?.type === "file")) return message;
+      const nextParts = await Promise.all(
+        parts.map(async (part) => {
+          const filePart = part as {
+            type?: string;
+            mediaType?: string;
+            url?: string;
+            filename?: string;
+          };
+          if (filePart.type !== "file") return part;
+          const path = attachmentPathFromUrl(filePart.url);
+          // Only the newest turn's attachment is hydrated into bytes for the model.
+          if (!path || index !== lastIndex || attachmentOwner(path) !== userId) {
+            return {
+              type: "text" as const,
+              text: `[Previously shared file: ${filePart.filename ?? "attachment"}]`,
+            };
+          }
+          const dataUrl = await attachmentDataUrl(path, filePart.mediaType ?? "application/pdf");
+          if (!dataUrl)
+            return {
+              type: "text" as const,
+              text: `[Attachment ${filePart.filename ?? ""} could not be read]`,
+            };
+          return { ...filePart, url: dataUrl };
+        }),
+      );
+      return { ...message, parts: nextParts } as UIMessage;
+    }),
+  );
+}
+
 
 export const Route = createFileRoute("/api/chat")({
   server: {
@@ -47,16 +98,25 @@ export const Route = createFileRoute("/api/chat")({
           .single();
         if (topicError || !topic) return new Response("Topic not found", { status: 404 });
 
+        const quota = await consumeAiQuota(userId, "chat");
+        if (!quota.allowed) return quotaResponse(quota);
+
         const messages = parsed.data.messages as UIMessage[];
         const latest = messages.at(-1);
         if (latest?.role === "user") {
-          const { error } = await db.from("messages").insert({
-            topic_id: topic.id,
-            user_id: userId,
-            role: "user",
-            content: latest as unknown as Json,
-          });
+          // Idempotent: a retry of the same client message never inserts twice.
+          const { error } = await db.from("messages").upsert(
+            {
+              topic_id: topic.id,
+              user_id: userId,
+              role: "user",
+              content: latest as unknown as Json,
+              client_message_id: latest.id,
+            },
+            { onConflict: "topic_id,client_message_id", ignoreDuplicates: true },
+          );
           if (error) return new Response("Could not save your message", { status: 500 });
+
           if (topic.title === "New topic") {
             const text = latest.parts
               .filter((part) => part.type === "text")
@@ -125,17 +185,22 @@ Accuracy:
 Speed:
 - Start answering immediately. No preambles, no "Great question!", no meta commentary. Be terse.
 - Never expose internal implementation details, tool names, JSON, or API payloads.`,
-          messages: await convertToModelMessages(messages),
+          messages: await convertToModelMessages(await prepareModelMessages(messages, userId)),
         });
         const response = result.toUIMessageStreamResponse({
           originalMessages: messages,
           onFinish: async ({ responseMessage }) => {
-            const { error } = await db.from("messages").insert({
-              topic_id: topic.id,
-              user_id: userId,
-              role: "assistant",
-              content: responseMessage as unknown as Json,
-            });
+            const { error } = await db.from("messages").upsert(
+              {
+                topic_id: topic.id,
+                user_id: userId,
+                role: "assistant",
+                content: responseMessage as unknown as Json,
+                client_message_id: responseMessage.id,
+              },
+              { onConflict: "topic_id,client_message_id", ignoreDuplicates: true },
+            );
+
             if (error) {
               console.error("Failed to persist assistant message", error.message);
               throw new Error(assistantSaveError);

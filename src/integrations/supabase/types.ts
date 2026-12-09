@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -22,6 +22,7 @@ export type Database = {
           usage_date: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           kind: string
@@ -41,16 +42,17 @@ export type Database = {
       messages: {
         Row: {
           client_message_id: string | null
-          content: Json
+          content: NonNullable<Json>
           created_at: string
           id: string
           role: string
           topic_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_message_id?: string | null
-          content: Json
+          content: NonNullable<Json>
           created_at?: string
           id?: string
           role: string
@@ -59,7 +61,7 @@ export type Database = {
         }
         Update: {
           client_message_id?: string | null
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           id?: string
           role?: string
@@ -78,21 +80,22 @@ export type Database = {
       }
       quiz_attempts: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           created_at: string
           id: string
-          questions: Json
+          questions: NonNullable<Json>
           score: number
           topic_id: string | null
           topic_title: string
           total: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          answers: Json
+          answers: NonNullable<Json>
           created_at?: string
           id?: string
-          questions: Json
+          questions: NonNullable<Json>
           score?: number
           topic_id?: string | null
           topic_title?: string
@@ -100,10 +103,10 @@ export type Database = {
           user_id: string
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           created_at?: string
           id?: string
-          questions?: Json
+          questions?: NonNullable<Json>
           score?: number
           topic_id?: string | null
           topic_title?: string
@@ -129,6 +132,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string

@@ -99,6 +99,85 @@ function dedupeById(list: UIMessage[]): UIMessage[] {
   });
 }
 
+function MeadowBackdrop() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+
+    const draw = () => {
+      const { width, height } = canvas.getBoundingClientRect();
+      if (!width || !height) return;
+
+      const scale = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.clearRect(0, 0, width, height);
+
+      const styles = getComputedStyle(document.documentElement);
+      const meadow = styles.getPropertyValue("--muted").trim();
+      const leaf = styles.getPropertyValue("--accent").trim();
+      const deep = styles.getPropertyValue("--primary").trim();
+
+      const paintHill = (
+        color: string,
+        opacity: number,
+        start: number,
+        first: [number, number],
+        second: [number, number],
+        end: [number, number],
+      ) => {
+        context.beginPath();
+        context.moveTo(0, height * start);
+        context.bezierCurveTo(
+          width * first[0],
+          height * first[1],
+          width * second[0],
+          height * second[1],
+          width * end[0],
+          height * end[1],
+        );
+        context.lineTo(width, height);
+        context.lineTo(0, height);
+        context.closePath();
+        context.globalAlpha = opacity;
+        context.fillStyle = color;
+        context.fill();
+      };
+
+      paintHill(meadow, 0.42, 0.72, [0.2, 0.59], [0.42, 0.79], [1, 0.61]);
+      paintHill(leaf, 0.32, 0.83, [0.2, 0.72], [0.56, 0.91], [1, 0.74]);
+      paintHill(deep, 0.2, 0.92, [0.22, 0.82], [0.72, 0.98], [1, 0.84]);
+      context.globalAlpha = 1;
+    };
+
+    draw();
+    const resizeObserver = new ResizeObserver(draw);
+    resizeObserver.observe(canvas);
+    const themeObserver = new MutationObserver(draw);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    return () => {
+      resizeObserver.disconnect();
+      themeObserver.disconnect();
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 h-full w-full opacity-45"
+    />
+  );
+}
+
 export function TopicWorkspace({ slug }: { slug: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -291,8 +370,9 @@ export function TopicWorkspace({ slug }: { slug: string }) {
   );
 
   return (
-    <main className="flex h-dvh overflow-hidden bg-background">
-      <aside className="hidden w-72 shrink-0 border-r border-sidebar-border md:block">
+    <main className="relative isolate flex h-dvh overflow-hidden bg-background">
+      <MeadowBackdrop />
+      <aside className="relative z-10 hidden w-72 shrink-0 border-r border-sidebar-border md:block">
         {sidebar}
       </aside>
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -311,7 +391,7 @@ export function TopicWorkspace({ slug }: { slug: string }) {
           {sidebar}
         </SheetContent>
       </Sheet>
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className="relative z-10 flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 shrink-0 items-center justify-between border-b px-5 pl-16 md:px-8">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{topic.title}</p>

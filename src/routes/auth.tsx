@@ -35,7 +35,6 @@ export const Route = createFileRoute("/auth")({
 function AuthPage() {
   const navigate = useNavigate();
   const { next } = Route.useSearch();
-  const returnTarget = `${window.location.origin}${next}`;
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,14 +52,14 @@ function AuthPage() {
         ? await supabase.auth.signUp({
             email,
             password,
-            options: { emailRedirectTo: returnTarget },
+            options: { emailRedirectTo: `${window.location.origin}${next}` },
           })
         : await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (result.error) return setError(result.error.message);
     if (mode === "signup" && !result.data.session)
       return setNotice("Check your inbox to confirm your account.");
-    if (next && next !== "/") window.location.href = returnTarget;
+    if (next && next !== "/") window.location.href = `${window.location.origin}${next}`;
     else navigate({ to: "/" });
   }
 
@@ -68,12 +67,12 @@ function AuthPage() {
     setBusy(true);
     setError("");
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: returnTarget,
+      redirect_uri: `${window.location.origin}${next}`,
     });
     setBusy(false);
     if (result.error) setError(result.error.message);
     else if (!result.redirected) {
-      if (next && next !== "/") window.location.href = returnTarget;
+      if (next && next !== "/") window.location.href = `${window.location.origin}${next}`;
       else navigate({ to: "/" });
     }
   }

@@ -99,13 +99,13 @@ export const Route = createFileRoute("/api/generate-image")({
             topic_id: topic.id,
             user_id: userId,
             role: "user",
-            content: userMessage as unknown as Json,
+            content: userMessage as unknown as NonNullable<Json>,
           },
           {
             topic_id: topic.id,
             user_id: userId,
             role: "assistant",
-            content: assistantMessage as unknown as Json,
+            content: assistantMessage as unknown as NonNullable<Json>,
           },
         ]);
         if (saveError) console.error("Failed to persist generated image", saveError.message);

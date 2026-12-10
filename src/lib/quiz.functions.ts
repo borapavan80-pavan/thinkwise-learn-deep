@@ -313,8 +313,8 @@ export const saveQuizAttempt = createServerFn({ method: "POST" })
         topic_title: data.topicTitle,
         score: data.score,
         total: data.total,
-        questions: data.questions as unknown as Json,
-        answers: data.answers as unknown as Json,
+        questions: data.questions as unknown as NonNullable<Json>,
+        answers: data.answers as unknown as NonNullable<Json>,
       })
       .select("id,created_at")
       .single();

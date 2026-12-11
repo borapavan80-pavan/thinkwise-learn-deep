@@ -1,2 +1,3 @@
 - [ ] Finish and verify the meadow background on the main learning screen.
 - [ ] Inspect the uploaded console-error report and fix the related errors.
+- [ ] Ensure assistant replies are saved and restored with each conversation.
